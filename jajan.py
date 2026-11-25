@@ -44,8 +44,22 @@ except Exception as e:
 def get_cached_orders():
     return sheet_orders.get_all_records()
 
-# --- DAFTAR MENU (MAKANAN & MINUMAN) ---
-MENU_MAKANAN = [
+# --- DAFTAR MENU MAKANAN (PAGI & SIANG) ---
+NAMA_MAKANAN_PAGI = {
+    "Basreng",
+    "Cibay",
+    "Cireng ayam",
+    "Kentang Goreng",
+    "Kwetiaw",
+    "Mie Goreng Ayam Penyet",
+    "Nasi Goreng",
+    "Paket Komplit Ayam Penyet + Nasi",
+    "Pangsit Ayam",
+    "Risol Asin",
+    "Usus crispy"
+}
+
+SEMUA_MAKANAN = [
     {"id": 8, "nama": "Basreng", "tipe_menu": "normal", "pilihan_harga": [5000, 10000], "deskripsi": "baso goyeng."},
     {
         "id": 19, "nama": "Batagor", "tipe_menu": "varian",
@@ -119,6 +133,10 @@ MENU_MAKANAN = [
     },
     {"id": 5, "nama": "Usus crispy", "tipe_menu": "normal", "pilihan_harga": [5000, 10000], "deskripsi": "usus kabeuki gerri trusted enak banget."}
 ]
+
+MENU_MAKANAN_PAGI = [item for item in SEMUA_MAKANAN if item["nama"] in NAMA_MAKANAN_PAGI]
+MENU_MAKANAN_SIANG = [item for item in SEMUA_MAKANAN if item["nama"] not in NAMA_MAKANAN_PAGI]
+MENU_MAKANAN = SEMUA_MAKANAN
 
 MENU_MINUMAN = [
     {"id": 101, "nama": "Thaitea", "small": 6000, "medium": 8000, "large": 10000},
@@ -575,7 +593,7 @@ def render_master_rekap():
         selected_filter = st.selectbox(
             "Pilih Tanggal Rekap:",
             options=filter_options,
-            key="admin_filter_date_v14"
+            key="admin_filter_date_v15"
         )
         
         st.markdown("---")
@@ -746,15 +764,7 @@ def render_master_rekap():
             summary_makanan = {}
             summary_minuman = {}
             
-            list_nama_minuman = [
-                "Thaitea", "Greentea", "Coklat", "Taro", "Mangga", "Strawberry", 
-                "Vanilla Ori", "Vanilla Latte", "Cheese Cake", "Choco Oreo", "Buble Gum", 
-                "Red Velvet", "Cappucino Cincau", "Milo", "Milky Orange", "Vanilla Oreo", 
-                "Es Teh / Teh Ijo", "Mangga Yakult", "Orange Yakult", "Leci Yakult", 
-                "Strawberry Yakult", "Lemon Yakult", "Thai Lemon Tea", "Green Lemon Tea", 
-                "Orange Tea", "Vanilla Lemon", "Coffe Susu", "Coffe Milo", "Thai Mix Milo", 
-                "Green Mix Milo", "Boba Brown Sugar", "Josu", "Kubimsu"
-            ]
+            list_nama_minuman = [item["nama"] for item in MENU_MINUMAN]
 
             for ord_data in orders_on_date:
                 m_name = ord_data["nama_menu"]
@@ -771,7 +781,6 @@ def render_master_rekap():
                     target_dict[m_name]["total_qty"] += m_qty
                     target_dict[m_name]["pemesan_list"].append(f"{m_pemesan} ({m_qty})")
             
-            # 1. Rekap Makanan
             st.markdown("#### 🍔 Rekap Total Porsi Makanan (Urut A-Z):")
             if summary_makanan:
                 sorted_summary_makanan = sorted(summary_makanan.items())
@@ -783,7 +792,6 @@ def render_master_rekap():
 
             st.markdown("")
 
-            # 2. Rekap Minuman
             st.markdown("#### 🥤 Rekap Total Porsi Minuman (Urut A-Z):")
             if summary_minuman:
                 sorted_summary_minuman = sorted(summary_minuman.items())
@@ -798,7 +806,7 @@ def render_master_rekap():
 # ================= TAB 3: PANEL KONTROL MENU ADMIN =================
 def render_panel_kontrol():
     st.markdown("## 🛠️ Panel Kontrol Admin (Pengaturan Jadwal & Menu)")
-    st.info("💡 Atur tanggal, batas waktu tutup pesanan, dan centang menu jajanan yang ingin dibuka.")
+    st.info("💡 Atur tanggal, batas waktu tutup pesanan, dan aktifkan menu per kategori (Pagi, Siang, atau Minuman).")
     
     col_c1, col_c2 = st.columns(2)
     with col_c1:
@@ -820,22 +828,60 @@ def render_panel_kontrol():
             st.rerun()
 
     st.markdown("---")
-    
-    st.markdown("#### 🍔 Menu Makanan")
-    for item in MENU_MAKANAN:
-        key_name = f"toggle_menu_{item['id']}"
-        st.checkbox(f"**{item['nama']}** — *{item['deskripsi']}*", key=key_name)
+
+    # --- KATEGORI MAKANAN PAGI ---
+    st.markdown("#### 🌅 Kategori Makanan Pagi")
+    all_pagi_active = all(st.session_state.get(f"toggle_menu_{item['id']}", False) for item in MENU_MAKANAN_PAGI)
+    master_pagi_toggle = st.checkbox(
+        "🌟 **[MASTER] Aktifkan / Nonaktifkan Semua Makanan Pagi**",
+        value=all_pagi_active,
+        key="master_pagi_checkbox"
+    )
+    if master_pagi_toggle != all_pagi_active:
+        for item in MENU_MAKANAN_PAGI:
+            st.session_state[f"toggle_menu_{item['id']}"] = master_pagi_toggle
+        st.rerun()
+
+    with st.expander("📂 Lihat / Atur Detail Makanan Pagi Satuan (Opsional)"):
+        for item in MENU_MAKANAN_PAGI:
+            key_name = f"toggle_menu_{item['id']}"
+            st.checkbox(f"**{item['nama']}** — *{item['deskripsi']}*", key=key_name)
 
     st.markdown("---")
 
+    # --- KATEGORI MAKANAN SIANG ---
+    st.markdown("#### ☀️ Kategori Makanan Siang")
+    all_siang_active = all(st.session_state.get(f"toggle_menu_{item['id']}", False) for item in MENU_MAKANAN_SIANG)
+    master_siang_toggle = st.checkbox(
+        "🌟 **[MASTER] Aktifkan / Nonaktifkan Semua Makanan Siang**",
+        value=all_siang_active,
+        key="master_siang_checkbox"
+    )
+    if master_siang_toggle != all_siang_active:
+        for item in MENU_MAKANAN_SIANG:
+            st.session_state[f"toggle_menu_{item['id']}"] = master_siang_toggle
+        st.rerun()
+
+    with st.expander("📂 Lihat / Atur Detail Makanan Siang Satuan (Opsional)"):
+        for item in MENU_MAKANAN_SIANG:
+            key_name = f"toggle_menu_{item['id']}"
+            st.checkbox(f"**{item['nama']}** — *{item['deskripsi']}*", key=key_name)
+
+    st.markdown("---")
+
+    # --- KATEGORI MINUMAN ---
     st.markdown("#### 🥤 Menu Minuman (Maycha Thaitea & Boba)")
     all_minuman_active = all(st.session_state.get(f"toggle_menu_{item['id']}", False) for item in MENU_MINUMAN)
     
-    Master_minuman_toggle = st.checkbox("🌟 **[MASTER] Aktifkan / Nonaktifkan Semua Menu Minuman**", value=all_minuman_active, key="master_minuman_checkbox")
+    master_minuman_toggle = st.checkbox(
+        "🌟 **[MASTER] Aktifkan / Nonaktifkan Semua Menu Minuman**",
+        value=all_minuman_active,
+        key="master_minuman_checkbox"
+    )
     
-    if Master_minuman_toggle != all_minuman_active:
+    if master_minuman_toggle != all_minuman_active:
         for item in MENU_MINUMAN:
-            st.session_state[f"toggle_menu_{item['id']}"] = Master_minuman_toggle
+            st.session_state[f"toggle_menu_{item['id']}"] = master_minuman_toggle
         st.rerun()
 
     with st.expander("📂 Lihat / Atur Detail Menu Minuman Satuan (Opsional)"):
