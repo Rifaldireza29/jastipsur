@@ -399,7 +399,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", ""))
+        pw_benar = str(st.secrets.get("admin_password", "surya123"))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):

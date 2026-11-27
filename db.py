@@ -43,7 +43,14 @@ def _sheet():
 
 
 def _ws(nama):
-    return _sheet().worksheet(nama)
+    """Ambil tab; kalau belum ada, buat otomatis lengkap dengan header."""
+    sh = _sheet()
+    try:
+        return sh.worksheet(nama)
+    except gspread.WorksheetNotFound:
+        ws = sh.add_worksheet(nama, rows=2000, cols=len(TABS[nama]))
+        ws.append_row(TABS[nama])
+        return ws
 
 
 def _frame(nama):
