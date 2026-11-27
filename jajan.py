@@ -288,6 +288,8 @@ def admin_pengaturan():
         opts = [m["id"] for m in MENU if m["kategori"] == k]
         aktif |= set(st.multiselect(label, opts, key=f"act_{k}", format_func=lambda i: BY_ID[i]["nama"]))
 
+    ada = {k: sum(1 for m in MENU if m["kategori"] == k and m["id"] in AKTIF) for k in KATEGORI}
+    st.caption("Terbaca dari sheet saat ini: " + ", ".join(f"{KATEGORI[k]} {n}" for k, n in ada.items()))
     if st.button("Simpan pengaturan", type="primary"):
         db.save_settings(tgl, jam, fee, aktif)
         st.success("Tersimpan. Semua pemesan akan melihat perubahan ini.")
@@ -305,7 +307,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", "surya123"))
+        pw_benar = str(st.secrets.get("admin_password", ""))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):

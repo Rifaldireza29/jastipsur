@@ -7,6 +7,7 @@ pesanan_item  : item_id, order_id, menu_id, nama_menu, varian, harga, qty, level
 1 pesanan = 1 orang di 1 tanggal. Item menempel ke pesanan lewat order_id.
 Biaya jastip disimpan di pesanan (bukan lagi baris palsu "Biaya Jastip")."""
 import datetime as dt
+import re
 import uuid
 
 import gspread
@@ -84,13 +85,13 @@ def get_settings():
         jastip = 1000
     aktif = None  # None = semua menu aktif
     if "aktif" in d:
-        aktif = {int(x) for x in str(d["aktif"]).split(",") if x.strip().isdigit()}
+        aktif = {int(x) for x in re.findall(r"\d+", str(d["aktif"]))}
     return {"tanggal": tanggal, "batas": batas, "jastip": jastip, "aktif": aktif}
 
 
 def save_settings(tanggal, batas, jastip, aktif):
     rows = [["key", "value"], ["tanggal", str(tanggal)], ["batas", batas.strftime("%H:%M")],
-            ["jastip", int(jastip)], ["aktif", ",".join(map(str, sorted(aktif)))]]
+            ["jastip", int(jastip)], ["aktif", "[" + ",".join(map(str, sorted(aktif))) + "]"]]
     ws = _ws("pengaturan")
     ws.clear()
     ws.update(range_name="A1", values=rows, value_input_option="RAW")
