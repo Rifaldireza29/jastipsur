@@ -21,6 +21,7 @@ HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 QRIS_FILE = Path("qr_jastipsur.jpeg")
 NAMA_ADMIN = "Surya"  # nama yang muncul di pesan WhatsApp ke penjual
+TAMPIL_GAMBAR = False  # ubah ke True kalau folder images/ sudah siap
 IMG_DIR = Path("images")  # simpan gambar sebagai images/<id menu>.jpg (atau .webp/.png)
 
 ss = st.session_state
@@ -38,6 +39,8 @@ def tgl_indo(d):
 
 
 def gambar_menu(m):
+    if not TAMPIL_GAMBAR:
+        return
     for ext in ("jpg", "webp", "jpeg", "png"):
         f = IMG_DIR / f"{m['id']}.{ext}"
         if f.exists():
@@ -234,12 +237,11 @@ def admin_rekap():
     it["subtotal"] = it["harga"] * it["qty"]
     total = int(it["subtotal"].sum() + o["biaya_jastip"].sum())
 
-    a, b = st.columns(2)
-    a.metric("Uang masuk", rp(total))
-    b.metric("Pemesan", len(o))
-    c, d = st.columns(2)
-    c.metric("Total porsi", int(it["qty"].sum()))
-    d.metric("Belum bayar", int((o["lunas"] == 0).sum()))
+    kotak = [("Uang masuk", rp(total)), ("Pemesan", len(o)),
+             ("Total porsi", int(it["qty"].sum())), ("Belum bayar", int((o["lunas"] == 0).sum()))]
+    st.markdown('<div class="stat-grid">' + "".join(
+        f'<div class="stat"><div class="stat-l">{l}</div><div class="stat-v">{v}</div></div>'
+        for l, v in kotak) + '</div>', unsafe_allow_html=True)
     st.download_button("Unduh CSV", it.merge(o[["order_id", "nama_pemesan"]], on="order_id")
                        .to_csv(index=False).encode(), f"jastip_{tgl}.csv", "text/csv")
 
@@ -311,12 +313,13 @@ def admin_rekap():
                 st.markdown(f"**{esc(x['nama_menu'])}** × {x['qty']} · {rp(x['harga'])}<br>"
                             f"<span class='muted'>{esc(' · '.join(v for v in (x['varian'], x['level'], x['catatan']) if v and v != '-'))}</span>",
                             unsafe_allow_html=True)
-                e1, e2 = st.columns(2)
-                if e1.button("Edit", key=f"e_{x['item_id']}"):
-                    edit_dialog(x.to_dict())
-                if e2.button("Hapus", key=f"d_{x['item_id']}"):
-                    db.delete_item(x["item_id"])
-                    st.rerun()
+                with st.container(key=f"aksi_{x['item_id']}"):
+                    e1, e2 = st.columns(2)
+                    if e1.button("Edit", key=f"e_{x['item_id']}"):
+                        edit_dialog(x.to_dict())
+                    if e2.button("Hapus", key=f"d_{x['item_id']}"):
+                        db.delete_item(x["item_id"])
+                        st.rerun()
             st.caption(f"Biaya jastip {rp(r['biaya_jastip'])}")
             pick = st.selectbox("Tambah menu", semua, key=f"add_{r['order_id']}",
                                 format_func=lambda i: "Pilih menu..." if i is None else BY_ID[i]["nama"])
@@ -339,15 +342,16 @@ def admin_pengaturan():
     st.markdown("#### Menu aktif")
     for k in KATEGORI:
         ss.setdefault(f"act_{k}", [m["id"] for m in MENU if m["kategori"] == k and m["id"] in AKTIF])
-    s1, s2 = st.columns(2)
-    if s1.button("Aktifkan semua"):
-        for k in KATEGORI:
-            ss[f"act_{k}"] = [m["id"] for m in MENU if m["kategori"] == k]
-        st.rerun()
-    if s2.button("Matikan semua"):
-        for k in KATEGORI:
-            ss[f"act_{k}"] = []
-        st.rerun()
+    with st.container(key="aksi_atur"):
+        s1, s2 = st.columns(2)
+        if s1.button("Aktifkan semua"):
+            for k in KATEGORI:
+                ss[f"act_{k}"] = [m["id"] for m in MENU if m["kategori"] == k]
+            st.rerun()
+        if s2.button("Matikan semua"):
+            for k in KATEGORI:
+                ss[f"act_{k}"] = []
+            st.rerun()
     aktif = set()
     for k, label in KATEGORI.items():
         opts = [m["id"] for m in MENU if m["kategori"] == k]
@@ -395,7 +399,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", "surya123"))
+        pw_benar = str(st.secrets.get("admin_password", ""))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):

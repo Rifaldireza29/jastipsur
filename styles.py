@@ -90,6 +90,21 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
 [data-testid="stExpander"]{background:#fff;border:2px solid var(--ink);border-radius:14px;}
 [data-testid="stSegmentedControl"] button{border-width:2px;}
 
+/* Rekap: 4 kotak ringkasan selalu 2x2 (juga di HP) */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 3px 12px 0;}
+.stat{background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:2px 2px 0 var(--ink);padding:10px 12px;min-width:0;}
+.stat-l{color:var(--mute);font-size:.8rem;}
+.stat-v{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.25rem;line-height:1.2;overflow-wrap:anywhere;}
+
+/* Baris tombol berdampingan tidak ditumpuk Streamlit di HP */
+[class*="st-key-aksi_"] [data-testid="stHorizontalBlock"]{flex-direction:row !important;flex-wrap:nowrap !important;gap:.6rem !important;}
+[class*="st-key-aksi_"] [data-testid="stColumn"], [class*="st-key-aksi_"] [data-testid="column"]{
+  min-width:0 !important;width:auto !important;flex:1 1 0 !important;}
+
+/* Tabel rekap bisa digeser ke samping di HP */
+[data-testid="stTable"]{overflow-x:auto;}
+[data-testid="stTable"] table{font-size:.85rem;}
+
 @media (max-width:480px){.hero-t{font-size:1.6rem;}}
 </style>
 """
