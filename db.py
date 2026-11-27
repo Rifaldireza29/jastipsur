@@ -1,0 +1,169 @@
+"""Akses Google Sheets. Skema ternormalisasi (3 tab):
+
+pengaturan    : key, value                         -> tanggal aktif, batas jam, biaya jastip, menu aktif
+pesanan       : order_id, tanggal, nama_pemesan, biaya_jastip, lunas, dibuat
+pesanan_item  : item_id, order_id, menu_id, nama_menu, varian, harga, qty, level, catatan
+
+1 pesanan = 1 orang di 1 tanggal. Item menempel ke pesanan lewat order_id.
+Biaya jastip disimpan di pesanan (bukan lagi baris palsu "Biaya Jastip")."""
+import datetime as dt
+import uuid
+
+import gspread
+import pandas as pd
+import streamlit as st
+
+WIB = dt.timezone(dt.timedelta(hours=7))
+TABS = {
+    "pengaturan": ["key", "value"],
+    "pesanan": ["order_id", "tanggal", "nama_pemesan", "biaya_jastip", "lunas", "dibuat"],
+    "pesanan_item": ["item_id", "order_id", "menu_id", "nama_menu", "varian",
+                     "harga", "qty", "level", "catatan"],
+}
+INT_COLS = ["menu_id", "harga", "qty", "biaya_jastip", "lunas"]
+
+
+def _new_id(prefix):
+    # huruf di depan supaya Sheets tidak mengubahnya jadi angka
+    return prefix + uuid.uuid4().hex[:8]
+
+
+@st.cache_resource
+def _sheet():
+    gc = gspread.service_account_from_dict(dict(st.secrets["gcp_service_account"]))
+    sh = gc.open(st.secrets.get("sheet_name", "Database_Jastipsur"))
+    ada = {w.title for w in sh.worksheets()}
+    for nama, kolom in TABS.items():
+        if nama not in ada:
+            sh.add_worksheet(nama, rows=2000, cols=len(kolom)).append_row(kolom)
+    return sh
+
+
+def _ws(nama):
+    return _sheet().worksheet(nama)
+
+
+def _frame(nama):
+    df = pd.DataFrame(_ws(nama).get_all_records(), columns=TABS[nama])
+    for c in INT_COLS:
+        if c in df:
+            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0).astype(int)
+    for c in df.columns.difference(INT_COLS):
+        df[c] = df[c].astype(str)
+    return df
+
+
+@st.cache_data(ttl=20, show_spinner=False)
+def read(nama):
+    return _frame(nama)
+
+
+def _rewrite(nama, df):
+    ws = _ws(nama)
+    ws.clear()
+    rows = [TABS[nama]] + df[TABS[nama]].astype(object).values.tolist()
+    ws.update(range_name="A1", values=rows, value_input_option="RAW")
+    st.cache_data.clear()
+
+
+# ---------- pengaturan ----------
+def get_settings():
+    df = read("pengaturan")
+    d = dict(zip(df["key"], df["value"]))
+    try:
+        tanggal = dt.date.fromisoformat(d["tanggal"])
+    except Exception:
+        tanggal = dt.datetime.now(WIB).date()
+    try:
+        batas = dt.time.fromisoformat(d["batas"])
+    except Exception:
+        batas = dt.time(20, 0)
+    try:
+        jastip = int(float(d["jastip"]))
+    except Exception:
+        jastip = 1000
+    aktif = None  # None = semua menu aktif
+    if "aktif" in d:
+        aktif = {int(x) for x in str(d["aktif"]).split(",") if x.strip().isdigit()}
+    return {"tanggal": tanggal, "batas": batas, "jastip": jastip, "aktif": aktif}
+
+
+def save_settings(tanggal, batas, jastip, aktif):
+    rows = [["key", "value"], ["tanggal", str(tanggal)], ["batas", batas.strftime("%H:%M")],
+            ["jastip", int(jastip)], ["aktif", ",".join(map(str, sorted(aktif)))]]
+    ws = _ws("pengaturan")
+    ws.clear()
+    ws.update(range_name="A1", values=rows, value_input_option="RAW")
+    st.cache_data.clear()
+
+
+# ---------- pesanan ----------
+def _item_row(order_id, i):
+    return [_new_id("i"), order_id, int(i["menu_id"]), i["nama_menu"], i["varian"],
+            int(i["harga"]), int(i["qty"]), i["level"], i["catatan"]]
+
+
+def add_items(order_id, items):
+    _ws("pesanan_item").append_rows([_item_row(order_id, i) for i in items],
+                                    value_input_option="RAW")
+    st.cache_data.clear()
+
+
+def add_order(tanggal, nama, items, jastip):
+    oid = _new_id("o")
+    now = dt.datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S")
+    _ws("pesanan").append_row([oid, str(tanggal), nama, int(jastip), 0, now],
+                              value_input_option="RAW")
+    add_items(oid, items)
+    return oid
+
+
+def update_item(item_id, **fields):
+    df = _frame("pesanan_item")
+    for k, v in fields.items():
+        df.loc[df["item_id"] == item_id, k] = v
+    _rewrite("pesanan_item", df)
+
+
+def delete_item(item_id):
+    df = _frame("pesanan_item")
+    _rewrite("pesanan_item", df[df["item_id"] != item_id])
+
+
+def set_lunas(order_id, lunas):
+    df = _frame("pesanan")
+    df.loc[df["order_id"] == order_id, "lunas"] = int(lunas)
+    _rewrite("pesanan", df)
+
+
+def delete_orders(order_ids):
+    ids = set(order_ids)
+    o, it = _frame("pesanan"), _frame("pesanan_item")
+    _rewrite("pesanan_item", it[~it["order_id"].isin(ids)])
+    _rewrite("pesanan", o[~o["order_id"].isin(ids)])
+
+
+# ---------- impor data lama (tab 'orders' versi lama) ----------
+def migrate_old():
+    """Pecah tab 'orders' lama jadi pesanan + pesanan_item. Aman dijalankan sekali."""
+    old = pd.DataFrame(_sheet().worksheet("orders").get_all_records())
+    if old.empty:
+        return 0
+    old.columns = [str(c).strip().lower().replace(" ", "_") for c in old.columns]
+    for c in ("harga", "qty"):
+        old[c] = pd.to_numeric(old[c], errors="coerce").fillna(0).astype(int)
+    old["nama_pemesan"] = old["nama_pemesan"].astype(str).str.split().str.join(" ").str.title()
+    orders, rows = [], []
+    for (tgl, nama), g in old.groupby(["tanggal", "nama_pemesan"]):
+        oid = _new_id("o")
+        jas = g.loc[g["nama_menu"] == "Biaya Jastip", "harga"]
+        orders.append([oid, str(tgl), nama, int(jas.iloc[0]) if len(jas) else 0, 0, ""])
+        for _, r in g[g["nama_menu"] != "Biaya Jastip"].iterrows():
+            rows.append([_new_id("i"), oid, 0, str(r["nama_menu"]), "", int(r["harga"]),
+                         int(r["qty"]), str(r["level"]), str(r["catatan"])])
+    if orders:
+        _ws("pesanan").append_rows(orders, value_input_option="RAW")
+    if rows:
+        _ws("pesanan_item").append_rows(rows, value_input_option="RAW")
+    st.cache_data.clear()
+    return len(orders)
