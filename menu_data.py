@@ -95,3 +95,18 @@ PEDAS = ["-", "Tidak Pedas", "Pedes Dikit", "Pedas Sedang", "Pedasssss"]
 ES_MANIS = ["Normal Ice / Normal Sweet", "Less Ice", "No Ice", "Less Sugar"]
 TOP_FREE = ["Boba / Buble", "Jelly", "Nutrijel"]
 TOP_EXTRA = {"Boba Meletus": 3000, "Cream Cheese": 3000, "Oreo": 2000, "Cincau": 2000}
+
+
+def kunci_penjual(m):
+    """Pagi = 1 penjual, minuman = 1 penjual, siang = 1 penjual per menu."""
+    if m["kategori"] in ("pagi", "minuman"):
+        return m["kategori"]
+    return f"menu:{m['id']}"
+
+
+def label_penjual(kunci):
+    if kunci == "pagi":
+        return "Makanan pagi"
+    if kunci == "minuman":
+        return "Minuman"
+    return BY_ID[int(kunci.split(":")[1])]["nama"]

@@ -1,6 +1,7 @@
 import datetime as dt
 import hmac
 from html import escape
+from urllib.parse import quote
 from pathlib import Path
 
 import pandas as pd
@@ -8,7 +9,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import db
-from menu_data import BY_ID, ES_MANIS, KATEGORI, MENU, PEDAS, TOP_EXTRA, TOP_FREE
+from menu_data import (BY_ID, ES_MANIS, KATEGORI, MENU, PEDAS, TOP_EXTRA, TOP_FREE,
+                       kunci_penjual, label_penjual)
 from styles import CSS
 
 st.set_page_config(page_title="Jajan Titip Surya", page_icon="🍜",
@@ -18,6 +20,8 @@ st.markdown(CSS, unsafe_allow_html=True)
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 QRIS_FILE = Path("qr_jastipsur.jpeg")
+NAMA_ADMIN = "Surya"  # nama yang muncul di pesan WhatsApp ke penjual
+IMG_DIR = Path("images")  # simpan gambar sebagai images/<id menu>.jpg (atau .webp/.png)
 
 ss = st.session_state
 ss.setdefault("cart", [])
@@ -31,6 +35,16 @@ def rp(n):
 
 def tgl_indo(d):
     return f"{HARI[d.weekday()]}, {d.day} {BULAN[d.month - 1]} {d.year}"
+
+
+def gambar_menu(m):
+    for ext in ("jpg", "webp", "jpeg", "png"):
+        f = IMG_DIR / f"{m['id']}.{ext}"
+        if f.exists():
+            st.image(str(f))
+            return
+    ikon = "🥤" if m["kategori"] == "minuman" else "🍢"
+    st.markdown(f'<div class="m-ph">{ikon}</div>', unsafe_allow_html=True)
 
 
 def esc(x):
@@ -99,7 +113,8 @@ def edit_dialog(x):
 st.markdown(
     f'<div class="hero"><div class="hero-t">Jajan Titip Surya</div>'
     f'<div class="hero-s">Jajan untuk <b>{tgl_indo(cfg["tanggal"])}</b>, '
-    f'tutup pukul {cfg["batas"]:%H:%M} WIB</div></div>', unsafe_allow_html=True)
+    f'tutup pukul {cfg["batas"]:%H:%M} WIB</div>'
+    f'<div class="hero-e">🍢 🧋 🍜 🥟</div></div>', unsafe_allow_html=True)
 
 components.html(f"""
 <style>body{{margin:0;font-family:'DM Sans',system-ui,sans-serif}}
@@ -133,15 +148,22 @@ with t_menu:
               and q.strip().lower() in m["nama"].lower()]
     if not daftar:
         st.info("Belum ada menu aktif di kategori ini.")
+    jml = {}
+    for c in ss.cart:
+        jml[c["menu_id"]] = jml.get(c["menu_id"], 0) + c["qty"]
     for m in daftar:
         hs = [o["harga"] for o in m["opsi"]]
         harga = rp(min(hs)) if min(hs) == max(hs) else f"{rp(min(hs))} - {rp(max(hs))}"
-        with st.container(border=True):
+        with st.container(key=f"card_{m['id']}"):
             st.markdown(
                 f'<div class="m-row"><div><div class="m-name">{esc(m["nama"])}</div>'
                 f'<div class="m-desc">{esc(m["deskripsi"])}</div></div>'
                 f'<div class="tag">{harga}</div></div>', unsafe_allow_html=True)
-            if st.button("Tambah", key=f"pick_{m['id']}", disabled=not can_order):
+            gambar_menu(m)
+            n_in = jml.get(m["id"], 0)
+            label = f"✓ Sudah ditambahkan ({n_in}) · tambah lagi" if n_in else "Tambah"
+            key = f"{'pickok' if n_in else 'pick'}_{m['id']}"
+            if st.button(label, key=key, disabled=not can_order):
                 pilih_dialog(m)
 
 # ---------- tab keranjang ----------
@@ -168,7 +190,7 @@ with t_cart:
             line = it["harga"] * it["qty"]
             subtotal += line
             detail = " · ".join(x for x in (it["varian"], it["level"], it["catatan"]) if x and x != "-")
-            with st.container(border=True):
+            with st.container(key=f"cart_{i}"):
                 st.markdown(
                     f'<div class="m-row"><div><div class="m-name">{esc(it["nama_menu"])} × {it["qty"]}</div>'
                     f'<div class="m-desc">{esc(detail)}</div></div>'
@@ -241,6 +263,43 @@ def admin_rekap():
         st.caption(jenis)
         st.table(g)
 
+    st.markdown("#### Kirim ke penjual (WhatsApp)")
+    wa = db.get_penjual()
+    it["kunci"] = it["menu_id"].map(lambda i: kunci_penjual(BY_ID[i]) if i in BY_ID else None)
+    per_nomor, tanpa = {}, []
+    kolom = ["kunci", "nama_menu", "varian", "level", "catatan"]
+    for (kunci, nama_m, varian, level, cat), qty in it.dropna(subset=["kunci"]).groupby(kolom)["qty"].sum().items():
+        lbl = label_penjual(kunci)
+        nomor = wa.get(kunci)
+        if not nomor:
+            if lbl not in tanpa:
+                tanpa.append(lbl)
+            continue
+        extra = ", ".join(x for x in (level, cat) if x and x.strip() != "-")
+        baris = nama_m + (f" ({varian})" if varian else "") + f" x{qty}" + (f" - {extra}" if extra else "")
+        d = per_nomor.setdefault(nomor, {"label": [], "baris": [], "porsi": 0})
+        if lbl not in d["label"]:
+            d["label"].append(lbl)
+        d["baris"].append(baris)
+        d["porsi"] += int(qty)
+    try:
+        tgl_d = dt.date.fromisoformat(tgl)
+    except ValueError:
+        tgl_d = cfg["tanggal"]
+    for nomor, d in per_nomor.items():
+        teks = "\n".join(
+            [f"Halo kak, aku {NAMA_ADMIN} (Jastip). Mau pesan jajan untuk {tgl_indo(tgl_d)}:", ""]
+            + [f"{n}. {b}" for n, b in enumerate(d["baris"], 1)]
+            + ["", f"Total {d['porsi']} porsi. Makasih ya kak 🙏"])
+        st.link_button(f"💬 Kirim WA: {', '.join(d['label'])}", f"https://wa.me/{nomor}?text={quote(teks)}")
+        with st.expander("Lihat isi pesan"):
+            st.code(teks, language=None)
+    if tanpa:
+        st.warning("Nomor WA belum diisi untuk: " + ", ".join(tanpa)
+                   + ". Isi di Admin > Pengaturan > Nomor WhatsApp penjual.")
+    if not per_nomor and not tanpa:
+        st.caption("Belum ada item yang bisa dikirim.")
+
     st.markdown("#### Per pemesan")
     semua = [None] + [m["id"] for m in MENU]
     for _, r in o.iterrows():
@@ -300,6 +359,29 @@ def admin_pengaturan():
         db.save_settings(tgl, jam, fee, aktif)
         st.success("Tersimpan. Semua pemesan akan melihat perubahan ini.")
         st.rerun()
+
+    with st.expander("📞 Nomor WhatsApp penjual"):
+        tersimpan = db.get_penjual()
+        st.caption("Makanan pagi satu penjual, minuman satu penjual, makanan siang beda penjual per menu. "
+                   "Boleh ditulis 0812..., +62812..., atau 62812...")
+        with st.form("form_wa"):
+            daftar_kunci = ["pagi", "minuman"] + [f"menu:{m['id']}" for m in MENU if m["kategori"] == "siang"]
+            isi = {k: st.text_input(f"Penjual {label_penjual(k)}", value=tersimpan.get(k, ""),
+                                    placeholder="0812xxxxxxxx") for k in daftar_kunci}
+            if st.form_submit_button("Simpan nomor", type="primary"):
+                hasil, salah = {}, []
+                for k, v in isi.items():
+                    if v.strip():
+                        n = db.normalisasi_wa(v)
+                        if n:
+                            hasil[k] = n
+                        else:
+                            salah.append(label_penjual(k))
+                if salah:
+                    st.error("Nomor tidak valid untuk: " + ", ".join(salah))
+                else:
+                    db.save_penjual(hasil)
+                    st.success("Nomor penjual tersimpan.")
 
     with st.expander("Alat data"):
         if st.button("Impor data dari tab 'orders' lama"):

@@ -2,6 +2,7 @@
 
 pengaturan    : key, value                         -> tanggal aktif, batas jam, biaya jastip, menu aktif
 pesanan       : order_id, tanggal, nama_pemesan, biaya_jastip, lunas, dibuat
+penjual       : kunci (pagi | minuman | menu:<id>), wa (62xxxxxxxxxx)
 pesanan_item  : item_id, order_id, menu_id, nama_menu, varian, harga, qty, level, catatan
 
 1 pesanan = 1 orang di 1 tanggal. Item menempel ke pesanan lewat order_id.
@@ -18,6 +19,7 @@ WIB = dt.timezone(dt.timedelta(hours=7))
 TABS = {
     "pengaturan": ["key", "value"],
     "pesanan": ["order_id", "tanggal", "nama_pemesan", "biaya_jastip", "lunas", "dibuat"],
+    "penjual": ["kunci", "wa"],
     "pesanan_item": ["item_id", "order_id", "menu_id", "nama_menu", "varian",
                      "harga", "qty", "level", "catatan"],
 }
@@ -168,3 +170,27 @@ def migrate_old():
         _ws("pesanan_item").append_rows(rows, value_input_option="RAW")
     st.cache_data.clear()
     return len(orders)
+
+
+# ---------- nomor WhatsApp penjual ----------
+def normalisasi_wa(teks):
+    """0812.. / +62812.. / 812.. -> 62812... ; None kalau tidak valid."""
+    d = re.sub(r"\D", "", str(teks))
+    if d.startswith("0"):
+        d = "62" + d[1:]
+    elif d.startswith("8"):
+        d = "62" + d
+    return d if d.startswith("62") and 10 <= len(d) <= 15 else None
+
+
+def get_penjual():
+    df = read("penjual")
+    return {k: w for k, w in zip(df["kunci"], df["wa"]) if k and w}
+
+
+def save_penjual(data):
+    rows = [["kunci", "wa"]] + [[k, str(v)] for k, v in data.items() if v]
+    ws = _ws("penjual")
+    ws.clear()
+    ws.update(range_name="A1", values=rows, value_input_option="RAW")
+    st.cache_data.clear()
