@@ -225,15 +225,21 @@ def admin_rekap():
     kat_of = {m["id"]: m["kategori"] for m in MENU}
     nama_of = o.set_index("order_id")["nama_pemesan"]
     it["pemesan"] = it["order_id"].map(nama_of) + " (" + it["qty"].astype(str) + ")"
+    def _info(nama, level, catatan):
+        p = [x for x in (level, catatan) if x and x.strip() not in ("", "-")]
+        return f"{nama}: {', '.join(p)}" if p else ""
+    it["info"] = [_info(a, b, c) for a, b, c in zip(it["order_id"].map(nama_of), it["level"], it["catatan"])]
     it["jenis"] = it["menu_id"].map(lambda x: "Minuman" if kat_of.get(x) == "minuman" else "Makanan")
     for jenis in ("Makanan", "Minuman"):
         dd = it[it["jenis"] == jenis]
         if dd.empty:
             continue
         g = dd.groupby(["nama_menu", "varian"], as_index=False).agg(
-            qty=("qty", "sum"), pemesan=("pemesan", ", ".join))
+            qty=("qty", "sum"), pemesan=("pemesan", ", ".join),
+            catatan=("info", lambda x: "; ".join(v for v in x if v)))
+        g.index = range(1, len(g) + 1)
         st.caption(jenis)
-        st.dataframe(g, hide_index=True, use_container_width=True)
+        st.table(g)
 
     st.markdown("#### Per pemesan")
     semua = [None] + [m["id"] for m in MENU]
@@ -244,7 +250,7 @@ def admin_rekap():
         with st.expander(f"{'✅' if lunas else '⏳'} {r['nama_pemesan']} · {rp(tot)}"):
             for _, x in mine.iterrows():
                 st.markdown(f"**{esc(x['nama_menu'])}** × {x['qty']} · {rp(x['harga'])}<br>"
-                            f"<span class='muted'>{esc(x['varian'])} · {esc(x['level'])} · {esc(x['catatan'])}</span>",
+                            f"<span class='muted'>{esc(' · '.join(v for v in (x['varian'], x['level'], x['catatan']) if v and v != '-'))}</span>",
                             unsafe_allow_html=True)
                 e1, e2 = st.columns(2)
                 if e1.button("Edit", key=f"e_{x['item_id']}"):
