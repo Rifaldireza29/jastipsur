@@ -2,7 +2,7 @@
 # kartu bergaya stiker (border tebal + bayangan keras).
 _POLA = (
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E"
-    "%3Cg font-size='28' opacity='.2'%3E"
+    "%3Cg font-size='28' opacity='.12'%3E"
     "%3Ctext x='14' y='40' transform='rotate(-14 24 30)'%3E🍢%3C/text%3E"
     "%3Ctext x='122' y='34' transform='rotate(10 130 24)'%3E🧋%3C/text%3E"
     "%3Ctext x='62' y='112' transform='rotate(-8 70 100)'%3E🍜%3C/text%3E"
@@ -102,8 +102,22 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
   min-width:0 !important;width:auto !important;flex:1 1 0 !important;}
 
 /* Tabel rekap bisa digeser ke samping di HP */
-[data-testid="stTable"]{overflow-x:auto;}
-[data-testid="stTable"] table{font-size:.85rem;}
+[data-testid="stTable"]{overflow-x:auto;background:#fff;border:2px solid var(--ink);border-radius:14px;
+  box-shadow:2px 2px 0 var(--ink);margin-right:3px;}
+[data-testid="stTable"] table, [data-testid="stTable"] td{background:#fff !important;font-size:.85rem;}
+[data-testid="stTable"] th{background:#FFE9B8 !important;font-weight:700;font-size:.85rem;}
+
+/* Rekap per menu: kartu (rapi di HP) */
+.rk{background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:2px 2px 0 var(--ink);
+  padding:10px 12px;margin:0 3px 10px 0;}
+.rk-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.rk-n{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.05rem;line-height:1.25;}
+.rk-v{display:inline-block;color:var(--mute);font-family:'DM Sans',sans-serif;font-weight:500;font-size:.8rem;}
+.rk-q{flex:none;background:var(--kunyit);border:2px solid var(--ink);border-radius:10px;font-weight:800;
+  padding:0 10px;line-height:1.7;}
+.rk-p{color:var(--mute);font-size:.85rem;margin-top:4px;}
+.rk-c{background:#FFF3D6;border-left:4px solid var(--sambal);border-radius:6px;padding:5px 8px;
+  font-size:.85rem;margin-top:6px;}
 
 @media (max-width:480px){.hero-t{font-size:1.6rem;}}
 </style>

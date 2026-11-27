@@ -260,10 +260,17 @@ def admin_rekap():
             continue
         g = dd.groupby(["nama_menu", "varian"], as_index=False).agg(
             qty=("qty", "sum"), pemesan=("pemesan", ", ".join),
-            catatan=("info", lambda x: "; ".join(v for v in x if v)))
-        g.index = range(1, len(g) + 1)
-        st.caption(jenis)
-        st.table(g)
+            catatan=("info", lambda x: "\n".join(v for v in x if v)))
+        st.markdown(f"**{jenis}** · {int(g['qty'].sum())} porsi")
+        kartu = []
+        for _, r in g.iterrows():
+            cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
+            kartu.append(
+                f'<div class="rk"><div class="rk-h"><div class="rk-n">{esc(r["nama_menu"])}'
+                + (f' <span class="rk-v">{esc(r["varian"])}</span>' if r["varian"] else "")
+                + f'</div><div class="rk-q">×{r["qty"]}</div></div>'
+                f'<div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
+        st.markdown("".join(kartu), unsafe_allow_html=True)
 
     st.markdown("#### Kirim ke penjual (WhatsApp)")
     wa = db.get_penjual()
@@ -399,7 +406,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", "surya123"))
+        pw_benar = str(st.secrets.get("admin_password", ""))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):
