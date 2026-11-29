@@ -297,9 +297,9 @@ def admin_rekap():
         tgl_d = cfg["tanggal"]
     for nomor, d in per_nomor.items():
         teks = "\n".join(
-            [f"Halo ka. Mau pesan"]
+            [f"Halo kak, aku {NAMA_ADMIN} (Jastip). Mau pesan jajan untuk {tgl_indo(tgl_d)}:", ""]
             + [f"{n}. {b}" for n, b in enumerate(d["baris"], 1)]
-            + ["", f"Total {d['porsi']} porsi. Makasih"])
+            + ["", f"Total {d['porsi']} porsi. Makasih ya kak 🙏"])
         st.link_button(f"💬 Kirim WA: {', '.join(d['label'])}", f"https://wa.me/{nomor}?text={quote(teks)}")
         with st.expander("Lihat isi pesan"):
             st.code(teks, language=None)
