@@ -3,7 +3,7 @@
 ID dipertahankan sama dengan versi lama."""
 
 PAGI = {
-    "Basreng", "Cibay", "Cireng ayam", "Kentang Goreng", "Kwetiaw",
+    "Basreng", "Cibay", "Cireng ayam", "Dimsum", "Kentang Goreng", "Kwetiaw",
     "Mie Goreng Ayam Penyet", "Nasi Goreng", "Paket Komplit Ayam Penyet + Nasi",
     "Pangsit Ayam", "Risol Asin", "Usus crispy",
 }
