@@ -9,6 +9,7 @@ pesanan_item  : item_id, order_id, menu_id, nama_menu, varian, harga, qty, level
 Biaya jastip disimpan di pesanan (bukan lagi baris palsu "Biaya Jastip")."""
 import datetime as dt
 import re
+import time
 import uuid
 
 import gspread
@@ -42,15 +43,22 @@ def _sheet():
     return sh
 
 
+_WS = {}
+
+
 def _ws(nama):
-    """Ambil tab; kalau belum ada, buat otomatis lengkap dengan header."""
+    """Ambil tab (di-cache supaya tidak minta metadata ke Google tiap kali).
+    Kalau tab belum ada, dibuat otomatis lengkap dengan header."""
+    if nama in _WS:
+        return _WS[nama]
     sh = _sheet()
     try:
-        return sh.worksheet(nama)
+        ws = sh.worksheet(nama)
     except gspread.WorksheetNotFound:
         ws = sh.add_worksheet(nama, rows=2000, cols=len(TABS[nama]))
         ws.append_row(TABS[nama])
-        return ws
+    _WS[nama] = ws
+    return ws
 
 
 def _frame(nama):
@@ -63,9 +71,38 @@ def _frame(nama):
     return df
 
 
-@st.cache_data(ttl=20, show_spinner=False)
+TTL = 120          # detik; setiap tulis ke sebuah tab otomatis membuang cache tab itu
+COOLDOWN = 45      # detik jeda baca setelah Google bilang kuota habis (429)
+_cache = {}        # nama tab -> (waktu, DataFrame)
+_cooldown_sampai = 0.0
+
+
+def _invalidate(*nama):
+    for n in nama:
+        _cache.pop(n, None)
+
+
+def refresh():
+    """Paksa baca ulang semua tab (tombol 'Muat ulang data')."""
+    _cache.clear()
+
+
 def read(nama):
-    return _frame(nama)
+    global _cooldown_sampai
+    now = time.time()
+    hit = _cache.get(nama)
+    if hit and (now - hit[0] < TTL or now < _cooldown_sampai):
+        return hit[1].copy()
+    try:
+        df = _frame(nama)
+    except gspread.exceptions.APIError as e:
+        if "429" in str(e):
+            _cooldown_sampai = now + COOLDOWN
+        if hit:  # pakai data terakhir daripada aplikasi error
+            return hit[1].copy()
+        raise
+    _cache[nama] = (now, df)
+    return df.copy()
 
 
 def _rewrite(nama, df):
@@ -73,7 +110,7 @@ def _rewrite(nama, df):
     ws.clear()
     rows = [TABS[nama]] + df[TABS[nama]].astype(object).values.tolist()
     ws.update(range_name="A1", values=rows, value_input_option="RAW")
-    st.cache_data.clear()
+    _invalidate(nama)
 
 
 # ---------- pengaturan ----------
@@ -104,7 +141,7 @@ def save_settings(tanggal, batas, jastip, aktif):
     ws = _ws("pengaturan")
     ws.clear()
     ws.update(range_name="A1", values=rows, value_input_option="RAW")
-    st.cache_data.clear()
+    _invalidate("pengaturan")
 
 
 # ---------- pesanan ----------
@@ -116,7 +153,7 @@ def _item_row(order_id, i):
 def add_items(order_id, items):
     _ws("pesanan_item").append_rows([_item_row(order_id, i) for i in items],
                                     value_input_option="RAW")
-    st.cache_data.clear()
+    _invalidate("pesanan_item")
 
 
 def add_order(tanggal, nama, items, jastip):
@@ -124,6 +161,7 @@ def add_order(tanggal, nama, items, jastip):
     now = dt.datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S")
     _ws("pesanan").append_row([oid, str(tanggal), nama, int(jastip), 0, now],
                               value_input_option="RAW")
+    _invalidate("pesanan")
     add_items(oid, items)
     return oid
 
@@ -175,7 +213,7 @@ def migrate_old():
         _ws("pesanan").append_rows(orders, value_input_option="RAW")
     if rows:
         _ws("pesanan_item").append_rows(rows, value_input_option="RAW")
-    st.cache_data.clear()
+    _invalidate("pesanan", "pesanan_item")
     return len(orders)
 
 
@@ -200,4 +238,4 @@ def save_penjual(data):
     ws = _ws("penjual")
     ws.clear()
     ws.update(range_name="A1", values=rows, value_input_option="RAW")
-    st.cache_data.clear()
+    _invalidate("penjual")

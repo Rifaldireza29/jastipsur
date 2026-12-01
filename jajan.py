@@ -20,6 +20,7 @@ st.markdown(CSS, unsafe_allow_html=True)
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 QRIS_FILE = Path("qr_jastipsur.jpeg")
+ADMIN_PW_DEFAULT = "surya123"  # dipakai kalau "admin_password" tidak diisi di Secrets
 NAMA_ADMIN = "Surya"  # nama yang muncul di pesan WhatsApp ke penjual
 TAMPIL_GAMBAR = False  # ubah ke True kalau folder images/ sudah siap
 IMG_DIR = Path("images")  # simpan gambar sebagai images/<id menu>.jpg (atau .webp/.png)
@@ -58,8 +59,12 @@ def esc(x):
 try:
     cfg = db.get_settings()
 except Exception as e:
-    st.error("Tidak bisa terhubung ke Google Sheets. Cek `gcp_service_account` di secrets "
-             f"dan akses sheet untuk service account.\n\n`{e}`")
+    if "429" in str(e):
+        st.warning("Google Sheets sedang membatasi akses karena terlalu banyak permintaan. "
+                   "Tunggu sekitar 1 menit lalu muat ulang halaman ini.")
+    else:
+        st.error("Tidak bisa terhubung ke Google Sheets. Cek `gcp_service_account` di secrets "
+                 f"dan akses sheet untuk service account.\n\n`{e}`")
     st.stop()
 
 AKTIF = {m["id"] for m in MENU} if cfg["aktif"] is None else cfg["aktif"]
@@ -223,7 +228,7 @@ with t_cart:
 # ---------- tab admin ----------
 def admin_rekap():
     if st.button("Muat ulang data"):
-        st.cache_data.clear()
+        db.refresh()
         st.rerun()
     orders, items = db.read("pesanan"), db.read("pesanan_item")
     if orders.empty:
@@ -406,7 +411,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", "surya123"))
+        pw_benar = str(st.secrets.get("admin_password", ADMIN_PW_DEFAULT))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):
