@@ -135,34 +135,56 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
 .rinci div:last-child{border-bottom:none;}
 .rinci .g{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.15rem;}
 
-/* ===== Menu atas: kaca ala iPhone (glass) ===== */
-.stTabs [data-baseweb="tab-list"]{position:sticky;top:8px;z-index:100;gap:2px;padding:4px;border-radius:999px;
-  background:rgba(255,255,255,.42);
-  -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
-  border:1px solid rgba(255,255,255,.8);
-  box-shadow:0 8px 24px rgba(43,27,20,.14), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.35);}
-.stTabs [data-baseweb="tab"]{flex:1;height:40px;border-radius:999px;font-weight:700;justify-content:center;
-  color:#6a5547;background:transparent;transition:background .15s ease, color .15s ease, transform .1s ease;}
-.stTabs [data-baseweb="tab"]:active{transform:scale(.96);}
-.stTabs [aria-selected="true"]{background:rgba(255,255,255,.9);color:var(--sambal);
-  box-shadow:0 2px 10px rgba(43,27,20,.16), inset 0 1px 0 #fff;}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"]{display:none;}
-.stTabs .stTabs [data-baseweb="tab-list"]{position:static;}
-/* pilihan kategori (Pagi / Siang / Minuman, dan jenis minuman) ikut gaya kaca */
+/* ===== Tombol selalu selebar kotaknya (Streamlit baru membuatnya selebar isi) ===== */
+[data-testid="stButton"], [data-testid="stDownloadButton"], [data-testid="stLinkButton"],
+[data-testid="stElementContainer"]:has(> [data-testid="stButton"]),
+[data-testid="stElementContainer"]:has(> [data-testid="stDownloadButton"]),
+[data-testid="stElementContainer"]:has(> [data-testid="stLinkButton"]){width:100% !important;}
+[class*="st-key-stat_"]{width:100% !important;}
+[class*="st-key-stat_"] button{width:100% !important;min-height:78px;height:100%;}
+
+/* ===== Menu atas: kaca ala iPhone (glass), besar ===== */
+[data-baseweb="tab-list"]{position:sticky;top:8px;z-index:100;gap:3px;padding:6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.4));
+  -webkit-backdrop-filter:blur(20px) saturate(190%);backdrop-filter:blur(20px) saturate(190%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 10px 30px rgba(43,27,20,.2), 0 0 0 1px rgba(43,27,20,.07),
+             inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255,255,255,.45);}
+[data-baseweb="tab"]{flex:1;height:52px;border-radius:999px;justify-content:center;background:transparent;
+  border-bottom:none !important;color:#6a5547;transition:background .15s ease, color .15s ease, transform .1s ease;}
+[data-baseweb="tab"] p{font-size:1.05rem !important;font-weight:700 !important;}
+[data-baseweb="tab"]:active{transform:scale(.96);}
+[data-baseweb="tab"][aria-selected="true"]{background:#fff;color:var(--sambal);
+  box-shadow:0 3px 12px rgba(43,27,20,.2), inset 0 1px 0 #fff;}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"]{display:none !important;height:0 !important;background:transparent !important;}
+[data-baseweb="tab-panel"] [data-baseweb="tab-list"]{position:static;}
+
+/* pilihan kategori (Pagi / Siang / Minuman, jenis minuman) ikut gaya kaca */
 [class*="st-key-kat_menu"] [data-testid="stButtonGroup"], [class*="st-key-sub_minum"] [data-testid="stButtonGroup"],
-[class*="st-key-kat_menu"] [role="group"], [class*="st-key-sub_minum"] [role="group"]{
-  gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.42);
-  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
-  border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(43,27,20,.1), inset 0 1px 0 rgba(255,255,255,.9);}
-[class*="st-key-kat_menu"] button, [class*="st-key-sub_minum"] button{border:none !important;
-  border-radius:999px !important;background:transparent;box-shadow:none;font-weight:700;min-height:38px;
+[class*="st-key-kat_menu"] [role="group"], [class*="st-key-sub_minum"] [role="group"],
+[class*="st-key-kat_menu"] [role="radiogroup"], [class*="st-key-sub_minum"] [role="radiogroup"],
+[class*="st-key-kat_menu"] [data-baseweb="button-group"], [class*="st-key-sub_minum"] [data-baseweb="button-group"]{
+  gap:3px;padding:5px;border-radius:999px;width:100%;
+  background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.4));
+  -webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);
+  border:1px solid rgba(255,255,255,.95);
+  box-shadow:0 6px 18px rgba(43,27,20,.14), 0 0 0 1px rgba(43,27,20,.07), inset 0 1px 0 #fff;}
+[class*="st-key-kat_menu"] button, [class*="st-key-sub_minum"] button{flex:1;border:none !important;
+  border-radius:999px !important;background:transparent;box-shadow:none;font-weight:700;min-height:46px;
   transition:background .15s ease, transform .1s ease;}
+[class*="st-key-kat_menu"] button p, [class*="st-key-sub_minum"] button p{font-size:1rem !important;}
 [class*="st-key-kat_menu"] button:active, [class*="st-key-sub_minum"] button:active{transform:scale(.96);}
 [class*="st-key-kat_menu"] button[kind$="Active"], [class*="st-key-sub_minum"] button[kind$="Active"],
 [class*="st-key-kat_menu"] button[data-testid$="Active"], [class*="st-key-sub_minum"] button[data-testid$="Active"],
 [class*="st-key-kat_menu"] button[aria-checked="true"], [class*="st-key-sub_minum"] button[aria-checked="true"]{
-  background:rgba(255,255,255,.92) !important;color:var(--sambal) !important;
-  box-shadow:0 2px 10px rgba(43,27,20,.16), inset 0 1px 0 #fff !important;}
+  background:#fff !important;color:var(--sambal) !important;
+  box-shadow:0 3px 12px rgba(43,27,20,.2), inset 0 1px 0 #fff !important;}
+
+/* isi kotak minuman per jenis */
+.rk-m{margin-top:10px;padding-top:8px;border-top:2px solid var(--ink);}
+.rk-mh{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1rem;}
+.rk-mh i{font-style:normal;font-family:'DM Sans',sans-serif;font-weight:700;color:var(--mute);font-size:.85rem;}
 
 /* ===== Efek & respons klik ===== */
 html, body{touch-action:manipulation;}

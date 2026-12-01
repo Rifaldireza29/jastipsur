@@ -297,6 +297,9 @@ def admin_rekap():
     o = orders[orders["tanggal"] == tgl].copy()
     it = items[items["order_id"].isin(o["order_id"])].copy()
     it["subtotal"] = it["harga"] * it["qty"]
+    lama = it["nama_menu"].isin({"Onde-onde", "Molen", "Gemblong Putih", "Gemblong Hitam"})
+    it.loc[lama, "varian"] = it.loc[lama, "nama_menu"]  # pesanan lama: nama jadi varian
+    it.loc[lama, "nama_menu"] = "Aneka Jajanan Pasar"
     o["tagihan"] = o["order_id"].map(it.groupby("order_id")["subtotal"].sum()).fillna(0).astype(int) + o["biaya_jastip"]
     total_menu, jastip = int(it["subtotal"].sum()), int(o["biaya_jastip"].sum())
     sudah, belum = o[o["lunas"] != 0], o[o["lunas"] == 0]
@@ -327,26 +330,42 @@ def admin_rekap():
         return f"{nama}: {', '.join(p)}" if p else ""
     it["info"] = [_info(a, b, c) for a, b, c in zip(it["order_id"].map(nama_of), it["level"], it["catatan"])]
     it["jenis"] = it["menu_id"].map(lambda x: "Minuman" if kat_of.get(x) == "minuman" else "Makanan")
-    for jenis in ("Makanan", "Minuman"):
-        dd = it[it["jenis"] == jenis]
-        if dd.empty:
-            continue
-        g = dd.groupby(["nama_menu", "varian"], as_index=False).agg(
-            qty=("qty", "sum"), pemesan=("pemesan", ", ".join),
-            catatan=("info", lambda x: "\n".join(v for v in x if v)))
-        st.markdown(f"**{jenis}** · {int(g['qty'].sum())} porsi")
+    it["sub"] = it["menu_id"].map(lambda i: (cari_menu(i) or {}).get("grup", ""))
+
+    def _varian_html(gg):
+        out = []
+        for _, r in gg.iterrows():
+            cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
+            out.append(f'<div class="rk-r"><div class="rk-rh"><span class="rk-v">{esc(r["varian"] or "Pesanan")}</span>'
+                       f'<span class="rk-rq">×{r["qty"]}</span></div><div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
+        return "".join(out)
+
+    def _kotak(no, judul, total, isi):
+        return (f'<div class="rk"><div class="rk-h"><div class="rk-n"><span class="rk-no">{no}</span>{esc(judul)}</div>'
+                f'<div class="rk-q">×{total}</div></div>{isi}</div>')
+
+    agg = dict(qty=("qty", "sum"), pemesan=("pemesan", ", ".join),
+               catatan=("info", lambda x: "\n".join(v for v in x if v)))
+    mk = it[it["jenis"] == "Makanan"]
+    if not mk.empty:  # 1 kotak per menu, varian (porsi / jenis) di dalamnya
+        g = mk.groupby(["nama_menu", "varian"], as_index=False).agg(**agg)
+        st.markdown(f"**Makanan** · {int(g['qty'].sum())} porsi")
+        st.markdown("".join(_kotak(no, nm, int(gg["qty"].sum()), _varian_html(gg))
+                            for no, (nm, gg) in enumerate(g.groupby("nama_menu", sort=True), 1)),
+                    unsafe_allow_html=True)
+    mn = it[it["jenis"] == "Minuman"]
+    if not mn.empty:  # 1 kotak per jenis minuman (Maycha / Jus & Teller / Nescafe), isinya minuman per menu
+        g = mn.groupby(["sub", "nama_menu", "varian"], as_index=False).agg(**agg)
+        st.markdown(f"**Minuman** · {int(g['qty'].sum())} porsi")
         kartu = []
-        # 1 kotak per menu; varian (porsi / rasa) dipisah di dalam kotak; bernomor urut
-        for no, (nama_m, gg) in enumerate(g.groupby("nama_menu", sort=True), 1):
-            baris = []
-            for _, r in gg.iterrows():
-                cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
-                baris.append(
-                    f'<div class="rk-r"><div class="rk-rh"><span class="rk-v">{esc(r["varian"] or "Pesanan")}</span>'
-                    f'<span class="rk-rq">×{r["qty"]}</span></div><div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
-            kartu.append(
-                f'<div class="rk"><div class="rk-h"><div class="rk-n"><span class="rk-no">{no}</span>{esc(nama_m)}</div>'
-                f'<div class="rk-q">×{int(gg["qty"].sum())}</div></div>{"".join(baris)}</div>')
+        for sub, label in list(SUB_MINUMAN.items()) + [("", "Lainnya")]:
+            gs = g[g["sub"] == sub] if sub else g[~g["sub"].isin(list(SUB_MINUMAN))]
+            if gs.empty:
+                continue
+            isi = "".join(
+                f'<div class="rk-m"><div class="rk-mh"><span>{esc(nm)}</span><i>×{int(gg["qty"].sum())}</i></div>'
+                f'{_varian_html(gg)}</div>' for nm, gg in gs.groupby("nama_menu", sort=True))
+            kartu.append(_kotak(len(kartu) + 1, label, int(gs["qty"].sum()), isi))
         st.markdown("".join(kartu), unsafe_allow_html=True)
 
     st.markdown("#### Kirim ke penjual (WhatsApp)")
