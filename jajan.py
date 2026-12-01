@@ -9,8 +9,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 import db
-from menu_data import (BY_ID, ES_MANIS, KATEGORI, MENU, PEDAS, TOP_EXTRA, TOP_FREE,
-                       kunci_penjual, label_penjual)
+from menu_data import (BY_ID, ES_MANIS, GRUP, ID_DIKENAL_LAMA, KATEGORI, MENU, PEDAS, SUB_MINUMAN,
+                       TOP_EXTRA, TOP_FREE, cari_menu, kunci_penjual, label_penjual)
 from styles import CSS
 
 st.set_page_config(page_title="Jajan Titip Surya", page_icon="🍜",
@@ -67,7 +67,10 @@ except Exception as e:
                  f"dan akses sheet untuk service account.\n\n`{e}`")
     st.stop()
 
-AKTIF = {m["id"] for m in MENU} if cfg["aktif"] is None else cfg["aktif"]
+if cfg["aktif"] is None:
+    AKTIF = {m["id"] for m in MENU}
+else:  # menu yang baru ditambahkan (belum dikenal saat pengaturan disimpan) otomatis aktif
+    AKTIF = cfg["aktif"] | {m["id"] for m in MENU if m["id"] not in (cfg["dikenal"] or ID_DIKENAL_LAMA)}
 deadline = dt.datetime.combine(cfg["tanggal"], cfg["batas"], tzinfo=db.WIB)
 is_open = dt.datetime.now(db.WIB) < deadline
 can_order = is_open or ss.admin
@@ -141,7 +144,9 @@ u();setInterval(u,1000)
 t_menu, t_cart, t_admin = st.tabs(["🍽️ Menu", "🛒 Keranjang", "🔐 Admin"])
 
 # ---------- tab menu ----------
-with t_menu:
+@st.fragment
+def menu_section():
+    """Fragment: ganti kategori / cari menu hanya me-rerun bagian ini (lebih cepat)."""
     if not can_order:
         st.warning("Pemesanan sedang ditutup. Hubungi Surya kalau masih mau titip.")
     n_item = sum(i["qty"] for i in ss.cart)
@@ -150,9 +155,14 @@ with t_menu:
         st.success(f"Keranjang: {n_item} item, {rp(sub)}. Buka tab Keranjang untuk kirim pesanan.")
 
     kat = st.segmented_control("Kategori", list(KATEGORI), default="pagi", format_func=KATEGORI.get,
-                               label_visibility="collapsed") or "pagi"
+                               label_visibility="collapsed", key="kat_menu") or "pagi"
+    grup = kat
+    if kat == "minuman":
+        grup = st.segmented_control("Jenis minuman", list(SUB_MINUMAN), default="maycha",
+                                    format_func=SUB_MINUMAN.get, label_visibility="collapsed",
+                                    key="sub_minum") or "maycha"
     q = st.text_input("Cari menu", placeholder="🔍 Cari menu...", label_visibility="collapsed")
-    daftar = [m for m in MENU if m["kategori"] == kat and m["id"] in AKTIF
+    daftar = [m for m in MENU if m["grup"] == grup and m["id"] in AKTIF
               and q.strip().lower() in m["nama"].lower()]
     if not daftar:
         st.info("Belum ada menu aktif di kategori ini.")
@@ -173,6 +183,10 @@ with t_menu:
             key = f"{'pickok' if n_in else 'pick'}_{m['id']}"
             if st.button(label, key=key, disabled=not can_order):
                 pilih_dialog(m)
+
+
+with t_menu:
+    menu_section()
 
 # ---------- tab keranjang ----------
 with t_cart:
@@ -226,10 +240,53 @@ with t_cart:
                 st.rerun()
 
 # ---------- tab admin ----------
+def _html_baris(rows, total_label=None, total_val=None):
+    h = '<div class="rinci">' + "".join(
+        f'<div><span>{esc(a)}</span><span>{esc(b)}</span></div>' for a, b in rows)
+    if total_label:
+        h += f'<div class="g"><span>{esc(total_label)}</span><span>{esc(total_val)}</span></div>'
+    return h + '</div>'
+
+
+@st.dialog("Rincian uang masuk")
+def dlg_uang(total_menu, jastip, n, lunas_rp, belum_rp):
+    st.markdown(_html_baris([("Total harga menu", rp(total_menu)), (f"Biaya jastip ({n} pemesan)", rp(jastip))],
+                            "Total uang masuk", rp(total_menu + jastip)), unsafe_allow_html=True)
+    st.caption(f"Sudah dibayar {rp(lunas_rp)} · Belum dibayar {rp(belum_rp)}")
+
+
+@st.dialog("Daftar pemesan")
+def dlg_pemesan(rows):
+    st.markdown(_html_baris([(f"{i}. {n}", f"{rp(t)} {'✅' if l else '⏳'}")
+                             for i, (n, t, l) in enumerate(rows, 1)]), unsafe_allow_html=True)
+
+
+@st.dialog("Belum bayar")
+def dlg_belum(rows):
+    if not rows:
+        st.success("Semua pemesan sudah bayar 🎉")
+        return
+    st.markdown(_html_baris([(f"{i}. {n}", rp(t)) for i, (n, t) in enumerate(rows, 1)],
+                            "Total belum masuk", rp(sum(t for _, t in rows))), unsafe_allow_html=True)
+
+
+@st.dialog("Total porsi per menu")
+def dlg_porsi(rows):
+    st.markdown(_html_baris([(f"{i}. {n}", f"×{q}") for i, (n, q) in enumerate(rows, 1)],
+                            "Total porsi", str(sum(q for _, q in rows))), unsafe_allow_html=True)
+
+
+def _kunci(i):
+    m = cari_menu(i)
+    return kunci_penjual(m) if m else None
+
+
+@st.fragment
 def admin_rekap():
+    """Fragment: klik di rekap hanya me-rerun bagian ini (lebih cepat)."""
     if st.button("Muat ulang data"):
         db.refresh()
-        st.rerun()
+        st.rerun(scope="fragment")
     orders, items = db.read("pesanan"), db.read("pesanan_item")
     if orders.empty:
         st.info("Belum ada pesanan masuk.")
@@ -237,16 +294,26 @@ def admin_rekap():
     tgls = sorted(orders["tanggal"].unique(), reverse=True)
     aktif_str = str(cfg["tanggal"])
     tgl = st.selectbox("Tanggal", tgls, index=tgls.index(aktif_str) if aktif_str in tgls else 0)
-    o = orders[orders["tanggal"] == tgl]
+    o = orders[orders["tanggal"] == tgl].copy()
     it = items[items["order_id"].isin(o["order_id"])].copy()
     it["subtotal"] = it["harga"] * it["qty"]
-    total = int(it["subtotal"].sum() + o["biaya_jastip"].sum())
+    o["tagihan"] = o["order_id"].map(it.groupby("order_id")["subtotal"].sum()).fillna(0).astype(int) + o["biaya_jastip"]
+    total_menu, jastip = int(it["subtotal"].sum()), int(o["biaya_jastip"].sum())
+    sudah, belum = o[o["lunas"] != 0], o[o["lunas"] == 0]
 
-    kotak = [("Uang masuk", rp(total)), ("Pemesan", len(o)),
-             ("Total porsi", int(it["qty"].sum())), ("Belum bayar", int((o["lunas"] == 0).sum()))]
-    st.markdown('<div class="stat-grid">' + "".join(
-        f'<div class="stat"><div class="stat-l">{l}</div><div class="stat-v">{v}</div></div>'
-        for l, v in kotak) + '</div>', unsafe_allow_html=True)
+    # 4 kotak ringkasan: bisa diklik, selalu 2x2 (juga di HP)
+    with st.container(key="aksi_stat1"):
+        c1, c2 = st.columns(2)
+        if c1.button(f"Uang masuk  \n{rp(total_menu + jastip)}", key="stat_uang"):
+            dlg_uang(total_menu, jastip, len(o), int(sudah["tagihan"].sum()), int(belum["tagihan"].sum()))
+        if c2.button(f"Pemesan  \n{len(o)}", key="stat_pemesan"):
+            dlg_pemesan([(r.nama_pemesan, int(r.tagihan), bool(r.lunas)) for r in o.itertuples()])
+    with st.container(key="aksi_stat2"):
+        c3, c4 = st.columns(2)
+        if c3.button(f"Total porsi  \n{int(it['qty'].sum())}", key="stat_porsi"):
+            dlg_porsi([(n, int(q)) for n, q in it.groupby("nama_menu")["qty"].sum().items()])
+        if c4.button(f"Belum bayar  \n{len(belum)}", key="stat_belum"):
+            dlg_belum([(r.nama_pemesan, int(r.tagihan)) for r in belum.itertuples()])
     st.download_button("Unduh CSV", it.merge(o[["order_id", "nama_pemesan"]], on="order_id")
                        .to_csv(index=False).encode(), f"jastip_{tgl}.csv", "text/csv")
 
@@ -254,6 +321,7 @@ def admin_rekap():
     kat_of = {m["id"]: m["kategori"] for m in MENU}
     nama_of = o.set_index("order_id")["nama_pemesan"]
     it["pemesan"] = it["order_id"].map(nama_of) + " (" + it["qty"].astype(str) + ")"
+
     def _info(nama, level, catatan):
         p = [x for x in (level, catatan) if x and x.strip() not in ("", "-")]
         return f"{nama}: {', '.join(p)}" if p else ""
@@ -268,18 +336,22 @@ def admin_rekap():
             catatan=("info", lambda x: "\n".join(v for v in x if v)))
         st.markdown(f"**{jenis}** · {int(g['qty'].sum())} porsi")
         kartu = []
-        for _, r in g.iterrows():
-            cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
+        # 1 kotak per menu; varian (porsi / rasa) dipisah di dalam kotak; bernomor urut
+        for no, (nama_m, gg) in enumerate(g.groupby("nama_menu", sort=True), 1):
+            baris = []
+            for _, r in gg.iterrows():
+                cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
+                baris.append(
+                    f'<div class="rk-r"><div class="rk-rh"><span class="rk-v">{esc(r["varian"] or "Pesanan")}</span>'
+                    f'<span class="rk-rq">×{r["qty"]}</span></div><div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
             kartu.append(
-                f'<div class="rk"><div class="rk-h"><div class="rk-n">{esc(r["nama_menu"])}'
-                + (f' <span class="rk-v">{esc(r["varian"])}</span>' if r["varian"] else "")
-                + f'</div><div class="rk-q">×{r["qty"]}</div></div>'
-                f'<div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
+                f'<div class="rk"><div class="rk-h"><div class="rk-n"><span class="rk-no">{no}</span>{esc(nama_m)}</div>'
+                f'<div class="rk-q">×{int(gg["qty"].sum())}</div></div>{"".join(baris)}</div>')
         st.markdown("".join(kartu), unsafe_allow_html=True)
 
     st.markdown("#### Kirim ke penjual (WhatsApp)")
     wa = db.get_penjual()
-    it["kunci"] = it["menu_id"].map(lambda i: kunci_penjual(BY_ID[i]) if i in BY_ID else None)
+    it["kunci"] = it["menu_id"].map(_kunci)
     per_nomor, tanpa = {}, []
     kolom = ["kunci", "nama_menu", "varian", "level", "catatan"]
     for (kunci, nama_m, varian, level, cat), qty in it.dropna(subset=["kunci"]).groupby(kolom)["qty"].sum().items():
@@ -316,22 +388,22 @@ def admin_rekap():
 
     st.markdown("#### Per pemesan")
     semua = [None] + [m["id"] for m in MENU]
-    for _, r in o.iterrows():
+    # nomor urut dihitung ulang setiap tampil, jadi otomatis rapat lagi kalau ada yang dihapus
+    for no, (_, r) in enumerate(o.iterrows(), 1):
         mine = it[it["order_id"] == r["order_id"]]
-        tot = int(mine["subtotal"].sum() + r["biaya_jastip"])
         lunas = bool(r["lunas"])
-        with st.expander(f"{'✅' if lunas else '⏳'} {r['nama_pemesan']} · {rp(tot)}"):
-            for _, x in mine.iterrows():
-                st.markdown(f"**{esc(x['nama_menu'])}** × {x['qty']} · {rp(x['harga'])}<br>"
-                            f"<span class='muted'>{esc(' · '.join(v for v in (x['varian'], x['level'], x['catatan']) if v and v != '-'))}</span>",
-                            unsafe_allow_html=True)
+        with st.expander(f"{no}. {'✅' if lunas else '⏳'} {r['nama_pemesan']} · {rp(r['tagihan'])}"):
+            for n_item, (_, x) in enumerate(mine.iterrows(), 1):
+                detail = " · ".join(v for v in (x['varian'], x['level'], x['catatan']) if v and v != '-')
+                st.markdown(f"{n_item}. **{esc(x['nama_menu'])}** × {x['qty']} · {rp(x['harga'])}<br>"
+                            f"<span class='muted'>{esc(detail)}</span>", unsafe_allow_html=True)
                 with st.container(key=f"aksi_{x['item_id']}"):
                     e1, e2 = st.columns(2)
                     if e1.button("Edit", key=f"e_{x['item_id']}"):
                         edit_dialog(x.to_dict())
                     if e2.button("Hapus", key=f"d_{x['item_id']}"):
                         db.delete_item(x["item_id"])
-                        st.rerun()
+                        st.rerun(scope="fragment")
             st.caption(f"Biaya jastip {rp(r['biaya_jastip'])}")
             pick = st.selectbox("Tambah menu", semua, key=f"add_{r['order_id']}",
                                 format_func=lambda i: "Pilih menu..." if i is None else BY_ID[i]["nama"])
@@ -340,10 +412,10 @@ def admin_rekap():
             bayar = st.toggle("Sudah bayar", value=lunas, key=f"p_{r['order_id']}")
             if bayar != lunas:
                 db.set_lunas(r["order_id"], bayar)
-                st.rerun()
+                st.rerun(scope="fragment")
             if st.button("Hapus seluruh pesanan", key=f"do_{r['order_id']}"):
                 db.delete_orders([r["order_id"]])
-                st.rerun()
+                st.rerun(scope="fragment")
 
 
 def admin_pengaturan():
@@ -352,27 +424,27 @@ def admin_pengaturan():
     fee = st.number_input("Biaya jastip per pemesan (Rp)", 0, 20000, cfg["jastip"], step=500)
 
     st.markdown("#### Menu aktif")
-    for k in KATEGORI:
-        ss.setdefault(f"act_{k}", [m["id"] for m in MENU if m["kategori"] == k and m["id"] in AKTIF])
+    for k in GRUP:
+        ss.setdefault(f"act_{k}", [m["id"] for m in MENU if m["grup"] == k and m["id"] in AKTIF])
     with st.container(key="aksi_atur"):
         s1, s2 = st.columns(2)
         if s1.button("Aktifkan semua"):
-            for k in KATEGORI:
-                ss[f"act_{k}"] = [m["id"] for m in MENU if m["kategori"] == k]
+            for k in GRUP:
+                ss[f"act_{k}"] = [m["id"] for m in MENU if m["grup"] == k]
             st.rerun()
         if s2.button("Matikan semua"):
-            for k in KATEGORI:
+            for k in GRUP:
                 ss[f"act_{k}"] = []
             st.rerun()
     aktif = set()
-    for k, label in KATEGORI.items():
-        opts = [m["id"] for m in MENU if m["kategori"] == k]
+    for k, label in GRUP.items():
+        opts = [m["id"] for m in MENU if m["grup"] == k]
         aktif |= set(st.multiselect(label, opts, key=f"act_{k}", format_func=lambda i: BY_ID[i]["nama"]))
 
-    ada = {k: sum(1 for m in MENU if m["kategori"] == k and m["id"] in AKTIF) for k in KATEGORI}
-    st.caption("Terbaca dari sheet saat ini: " + ", ".join(f"{KATEGORI[k]} {n}" for k, n in ada.items()))
+    ada = {k: sum(1 for m in MENU if m["grup"] == k and m["id"] in AKTIF) for k in GRUP}
+    st.caption("Terbaca dari sheet saat ini: " + ", ".join(f"{GRUP[k]} {n}" for k, n in ada.items()))
     if st.button("Simpan pengaturan", type="primary"):
-        db.save_settings(tgl, jam, fee, aktif)
+        db.save_settings(tgl, jam, fee, aktif, {m["id"] for m in MENU})
         st.success("Tersimpan. Semua pemesan akan melihat perubahan ini.")
         st.rerun()
 

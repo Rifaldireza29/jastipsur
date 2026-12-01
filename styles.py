@@ -80,15 +80,9 @@ header[data-testid="stHeader"]{background:transparent;height:0;}
 input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
 [data-baseweb="input"], [data-baseweb="select"]>div, [data-baseweb="textarea"]{border-radius:12px !important;}
 
-.stTabs [data-baseweb="tab-list"]{gap:4px;background:#fff;border:2px solid var(--ink);border-radius:16px;
-  padding:4px;box-shadow:3px 3px 0 var(--ink);margin-right:3px;}
-.stTabs [data-baseweb="tab"]{flex:1;height:42px;border-radius:11px;font-weight:700;justify-content:center;}
-.stTabs [aria-selected="true"]{background:var(--kunyit);color:var(--ink);}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"]{display:none;}
 
 [data-testid="stMetric"]{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:10px 14px;box-shadow:2px 2px 0 var(--ink);}
 [data-testid="stExpander"]{background:#fff;border:2px solid var(--ink);border-radius:14px;}
-[data-testid="stSegmentedControl"] button{border-width:2px;}
 
 /* Rekap: 4 kotak ringkasan selalu 2x2 (juga di HP) */
 .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 3px 12px 0;}
@@ -107,17 +101,85 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
 [data-testid="stTable"] table, [data-testid="stTable"] td{background:#fff !important;font-size:.85rem;}
 [data-testid="stTable"] th{background:#FFE9B8 !important;font-weight:700;font-size:.85rem;}
 
-/* Rekap per menu: kartu (rapi di HP) */
+/* Rekap per menu: 1 kotak per menu, varian di dalamnya, bernomor */
 .rk{background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:2px 2px 0 var(--ink);
   padding:10px 12px;margin:0 3px 10px 0;}
-.rk-h{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
-.rk-n{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.05rem;line-height:1.25;}
-.rk-v{display:inline-block;color:var(--mute);font-family:'DM Sans',sans-serif;font-weight:500;font-size:.8rem;}
+.rk-h{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.rk-n{display:flex;align-items:center;gap:8px;font-family:'Bricolage Grotesque',sans-serif;font-weight:600;
+  font-size:1.05rem;line-height:1.25;}
+.rk-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:50%;background:var(--ink);color:#fff;font-size:.75rem;font-weight:700;}
 .rk-q{flex:none;background:var(--kunyit);border:2px solid var(--ink);border-radius:10px;font-weight:800;
   padding:0 10px;line-height:1.7;}
-.rk-p{color:var(--mute);font-size:.85rem;margin-top:4px;}
+.rk-r{margin-top:8px;padding-top:8px;border-top:1px dashed #D9C7AA;}
+.rk-rh{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.rk-v{font-weight:700;font-size:.92rem;}
+.rk-rq{font-weight:700;color:var(--sambal);}
+.rk-p{color:var(--mute);font-size:.85rem;margin-top:3px;}
 .rk-c{background:#FFF3D6;border-left:4px solid var(--sambal);border-radius:6px;padding:5px 8px;
   font-size:.85rem;margin-top:6px;}
+
+/* Kotak ringkasan rekap = tombol (klik untuk rincian) */
+[class*="st-key-stat_"] button{min-height:70px;padding:8px 12px;justify-content:flex-start;text-align:left;
+  background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:2px 2px 0 var(--ink);}
+[class*="st-key-stat_"] button p{margin:0;text-align:left;font-family:'Bricolage Grotesque',sans-serif;
+  font-weight:800;font-size:1.2rem;line-height:1.3;overflow-wrap:anywhere;}
+[class*="st-key-stat_"] button p::first-line{font-family:'DM Sans',sans-serif;font-weight:500;
+  font-size:.8rem;color:var(--mute);}
+[class*="st-key-aksi_stat"]{margin-bottom:8px;}
+
+/* Isi popup rincian */
+.rinci{background:#fff;border:2px solid var(--ink);border-radius:14px;padding:4px 14px;}
+.rinci div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;
+  border-bottom:1px dashed #D9C7AA;font-size:.95rem;}
+.rinci div:last-child{border-bottom:none;}
+.rinci .g{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.15rem;}
+
+/* ===== Menu atas: kaca ala iPhone (glass) ===== */
+.stTabs [data-baseweb="tab-list"]{position:sticky;top:8px;z-index:100;gap:2px;padding:4px;border-radius:999px;
+  background:rgba(255,255,255,.42);
+  -webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:0 8px 24px rgba(43,27,20,.14), inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(255,255,255,.35);}
+.stTabs [data-baseweb="tab"]{flex:1;height:40px;border-radius:999px;font-weight:700;justify-content:center;
+  color:#6a5547;background:transparent;transition:background .15s ease, color .15s ease, transform .1s ease;}
+.stTabs [data-baseweb="tab"]:active{transform:scale(.96);}
+.stTabs [aria-selected="true"]{background:rgba(255,255,255,.9);color:var(--sambal);
+  box-shadow:0 2px 10px rgba(43,27,20,.16), inset 0 1px 0 #fff;}
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"]{display:none;}
+.stTabs .stTabs [data-baseweb="tab-list"]{position:static;}
+/* pilihan kategori (Pagi / Siang / Minuman, dan jenis minuman) ikut gaya kaca */
+[class*="st-key-kat_menu"] [data-testid="stButtonGroup"], [class*="st-key-sub_minum"] [data-testid="stButtonGroup"],
+[class*="st-key-kat_menu"] [role="group"], [class*="st-key-sub_minum"] [role="group"]{
+  gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.42);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+  border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(43,27,20,.1), inset 0 1px 0 rgba(255,255,255,.9);}
+[class*="st-key-kat_menu"] button, [class*="st-key-sub_minum"] button{border:none !important;
+  border-radius:999px !important;background:transparent;box-shadow:none;font-weight:700;min-height:38px;
+  transition:background .15s ease, transform .1s ease;}
+[class*="st-key-kat_menu"] button:active, [class*="st-key-sub_minum"] button:active{transform:scale(.96);}
+[class*="st-key-kat_menu"] button[kind$="Active"], [class*="st-key-sub_minum"] button[kind$="Active"],
+[class*="st-key-kat_menu"] button[data-testid$="Active"], [class*="st-key-sub_minum"] button[data-testid$="Active"],
+[class*="st-key-kat_menu"] button[aria-checked="true"], [class*="st-key-sub_minum"] button[aria-checked="true"]{
+  background:rgba(255,255,255,.92) !important;color:var(--sambal) !important;
+  box-shadow:0 2px 10px rgba(43,27,20,.16), inset 0 1px 0 #fff !important;}
+
+/* ===== Efek & respons klik ===== */
+html, body{touch-action:manipulation;}
+*{-webkit-tap-highlight-color:transparent;}
+.stButton>button, .stDownloadButton>button{transition:transform .08s ease, box-shadow .08s ease, background .12s ease;}
+.stButton>button:hover{transform:translateY(-1px);}
+.stButton>button:active{transform:translateY(3px) scale(.985);}
+[class*="st-key-card_"]{transition:transform .12s ease, box-shadow .12s ease;}
+[class*="st-key-card_"]:hover{transform:translateY(-2px);box-shadow:4px 5px 0 var(--ink);}
+.hero{position:relative;overflow:hidden;}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);
+  transform:translateX(-120%);animation:kilau 5s ease-in-out infinite;}
+@keyframes kilau{0%,60%{transform:translateX(-120%);}100%{transform:translateX(120%);}}
+@keyframes pop{0%{transform:scale(.94);}60%{transform:scale(1.04);}100%{transform:scale(1);}}
+[class*="st-key-pickok_"] button{animation:pop .3s ease;}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important;}}
 
 @media (max-width:480px){.hero-t{font-size:1.6rem;}}
 </style>

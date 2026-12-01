@@ -132,12 +132,17 @@ def get_settings():
     aktif = None  # None = semua menu aktif
     if "aktif" in d:
         aktif = {int(x) for x in re.findall(r"\d+", str(d["aktif"]))}
-    return {"tanggal": tanggal, "batas": batas, "jastip": jastip, "aktif": aktif}
+    dikenal = None  # ID menu yang sudah ada saat pengaturan terakhir disimpan
+    if "dikenal" in d:
+        dikenal = {int(x) for x in re.findall(r"\d+", str(d["dikenal"]))}
+    return {"tanggal": tanggal, "batas": batas, "jastip": jastip, "aktif": aktif, "dikenal": dikenal}
 
 
-def save_settings(tanggal, batas, jastip, aktif):
+def save_settings(tanggal, batas, jastip, aktif, dikenal=None):
     rows = [["key", "value"], ["tanggal", str(tanggal)], ["batas", batas.strftime("%H:%M")],
             ["jastip", int(jastip)], ["aktif", "[" + ",".join(map(str, sorted(aktif))) + "]"]]
+    if dikenal:
+        rows.append(["dikenal", "[" + ",".join(map(str, sorted(dikenal))) + "]"])
     ws = _ws("pengaturan")
     ws.clear()
     ws.update(range_name="A1", values=rows, value_input_option="RAW")

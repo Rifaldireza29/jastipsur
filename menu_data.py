@@ -48,10 +48,8 @@ _MAKANAN = [
     (20, "Rujak Buah", "Rujak buah segar bumbu pedas manis.",
      [("Nanas + Pepaya + Mangga", 12000), ("Campur", 12000)]),
     (5, "Usus crispy", "usus kabeuki gerri trusted enak banget.", _porsi(5000, 10000)),
-    (23, "Onde-onde", "Onde-onde manis berbalut wijen.", [("Per pcs", 1000)]),
-    (24, "Molen", "Molen renyah isi pisang.", [("Per pcs", 1000)]),
-    (25, "Gemblong Putih", "Gemblong putih, manis legit.", [("Per pcs", 1000)]),
-    (26, "Gemblong Hitam", "Gemblong hitam, manis legit.", [("Per pcs", 1000)]),
+    (23, "Aneka Jajanan Pasar", "Jajanan pasar, Rp 1.000 per pcs. Pilih Gemblong, Molen, atau Onde-onde.",
+     [("Gemblong Putih", 1000), ("Gemblong Hitam", 1000), ("Molen", 1000), ("Onde-onde", 1000)]),
 ]
 
 # (id, nama, small, medium, large)
@@ -87,18 +85,29 @@ MENU = [
 ] + [
     {"id": i, "nama": n, "deskripsi": "Maycha Thaitea & Boba",
      "opsi": _opsi((lbl, h) for lbl, h in zip(("Small", "Medium", "Large"), (s, m, l)) if h),
-     "kategori": "minuman"}
+     "kategori": "minuman", "sub": "maycha"}
     for i, n, s, m, l in _MINUMAN
 ]
-# Minuman tanpa topping boba/jelly (topping=False)
+# Minuman tanpa topping boba/jelly. Tuple: (id, nama, deskripsi, opsi, sub)
 _MINUMAN_LAIN = [
-    (134, "Es Teler", "Es teler segar, manis dan nikmat.", [("Standar", 10000)]),
+    (134, "Es Teler", "Es teler segar, manis dan nikmat.", [("Standar", 10000)], "jus"),
     (135, "Jus", "Jus buah segar, pilih rasanya.",
      [("Semangka", 7000), ("Melon", 7000), ("Nanas", 7000), ("Jambu", 8000),
-      ("Stroberi", 10000), ("Alpukat", 10000), ("Mangga", 10000)]),
+      ("Stroberi", 10000), ("Alpukat", 10000), ("Mangga", 10000)], "jus"),
+    (136, "Nestle Blackcurrant", "Minuman Nestle rasa blackcurrant.", [("Standar", 5000)], "nescafe"),
+    (137, "Nestle Milo", "Minuman Nestle Milo.", [("Standar", 5000)], "nescafe"),
+    (138, "Nestea Lemon Tea", "Nestea rasa lemon tea.", [("Standar", 5000)], "nescafe"),
+    (139, "Nestle Lemonade", "Nestle lemonade segar.", [("Standar", 5000)], "nescafe"),
+    (140, "Nescafe Latte", "Nescafe latte, pilih normal atau strong.",
+     [("Normal", 10000), ("Strong", 10000)], "nescafe"),
+    (141, "Nescafe Ice Roast", "Nescafe ice roast, pilih jumlah shot.",
+     [("1 shot", 5000), ("2 shot", 7000), ("3 shot", 9000)], "nescafe"),
+    (142, "Neslo (Nescafe x Milo)", "Perpaduan Nescafe dan Milo.", [("Standar", 13000)], "nescafe"),
 ]
-MENU += [{"id": i, "nama": n, "deskripsi": d, "opsi": _opsi(o), "kategori": "minuman", "topping": False}
-         for i, n, d, o in _MINUMAN_LAIN]
+MENU += [{"id": i, "nama": n, "deskripsi": d, "opsi": _opsi(o), "kategori": "minuman",
+          "sub": sub, "topping": False} for i, n, d, o, sub in _MINUMAN_LAIN]
+for _m in MENU:  # grup = tempat menu muncul (pagi, siang, atau sub-minuman)
+    _m["grup"] = _m.get("sub") or _m["kategori"]
 MENU.sort(key=lambda m: m["nama"].lower())
 BY_ID = {m["id"]: m for m in MENU}
 
@@ -123,3 +132,17 @@ def label_penjual(kunci):
     if kunci == "minuman":
         return "Minuman"
     return BY_ID[int(kunci.split(":")[1])]["nama"]
+
+
+SUB_MINUMAN = {"maycha": "Maycha Drink", "jus": "Jus & Teller", "nescafe": "Nescafe Drink"}
+GRUP = {"pagi": "🌅 Pagi", "siang": "☀️ Siang", "maycha": "🥤 Maycha Drink",
+        "jus": "🥤 Jus & Teller", "nescafe": "☕ Nescafe Drink"}
+
+# Pesanan lama yang tercatat dengan ID menu yang sudah digabung
+LEGACY_ID = {24: 23, 25: 23, 26: 23}
+# Menu yang sudah ada sebelum fitur "menu baru otomatis aktif" (dipakai kalau sheet belum mencatatnya)
+ID_DIKENAL_LAMA = set(range(1, 27)) | set(range(101, 136))
+
+
+def cari_menu(i):
+    return BY_ID.get(LEGACY_ID.get(i, i))
