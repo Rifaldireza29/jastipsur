@@ -180,6 +180,17 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
   background:#fff !important;color:var(--sambal) !important;
   box-shadow:0 3px 12px rgba(43,27,20,.2), inset 0 1px 0 #fff !important;}
 
+/* Pilihan kategori selebar layar & tulisan tidak terpotong */
+[class*="st-key-kat_menu"], [class*="st-key-sub_minum"]{width:100% !important;}
+[class*="st-key-kat_menu"] [data-testid="stButtonGroup"], [class*="st-key-sub_minum"] [data-testid="stButtonGroup"]{
+  width:100% !important;display:flex !important;}
+[class*="st-key-kat_menu"] button, [class*="st-key-sub_minum"] button{flex:1 1 auto !important;min-width:0 !important;
+  padding:0 8px !important;white-space:nowrap !important;}
+[class*="st-key-kat_menu"] button p, [class*="st-key-sub_minum"] button p,
+[class*="st-key-kat_menu"] button div, [class*="st-key-sub_minum"] button div{overflow:visible !important;
+  text-overflow:clip !important;white-space:nowrap !important;}
+[class*="st-key-kat_menu"] button p, [class*="st-key-sub_minum"] button p{font-size:clamp(.8rem,3.4vw,1rem) !important;}
+
 /* isi kotak minuman per jenis */
 .rk-m{margin-top:10px;padding-top:8px;border-top:2px solid var(--ink);}
 .rk-mh{display:flex;justify-content:space-between;align-items:center;gap:8px;
