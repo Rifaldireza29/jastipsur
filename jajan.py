@@ -77,14 +77,14 @@ def pilih_dialog(m, order_id=None):
                    format_func=lambda i: f"{opsi[i]['label']} · {rp(opsi[i]['harga'])}")
     harga, varian = opsi[idx]["harga"], opsi[idx]["label"]
     minum = m["kategori"] == "minuman"
-    if minum:
+    if minum and m.get("topping", True):
         free = st.selectbox("Free topping", TOP_FREE)
         extra = st.multiselect("Extra topping (berbayar)", list(TOP_EXTRA),
                                format_func=lambda k: f"{k} (+{rp(TOP_EXTRA[k])})")
         harga += sum(TOP_EXTRA[k] for k in extra)
         varian += f" | {free}" + (f" + {', '.join(extra)}" if extra else "")
     level = st.selectbox("Es / manis" if minum else "Level pedas", ES_MANIS if minum else PEDAS)
-    qty = st.number_input("Jumlah", min_value=1, max_value=20, value=1)
+    qty = st.number_input("Jumlah", min_value=1, max_value=50, value=1)
     catatan = st.text_input("Catatan (opsional)", placeholder="Contoh: kuah dipisah", max_chars=80)
     st.markdown(f"**Subtotal: {rp(harga * qty)}**")
     if st.button("Tambah", type="primary"):
@@ -406,7 +406,7 @@ def admin_pengaturan():
 
 with t_admin:
     if not ss.admin:
-        pw_benar = str(st.secrets.get("admin_password", "surya123"))
+        pw_benar = str(st.secrets.get("admin_password", ""))
         pw = st.text_input("Password admin", type="password")
         if st.button("Masuk"):
             if pw_benar and hmac.compare_digest(pw.encode(), pw_benar.encode()):

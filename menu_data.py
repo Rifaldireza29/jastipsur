@@ -48,6 +48,10 @@ _MAKANAN = [
     (20, "Rujak Buah", "Rujak buah segar bumbu pedas manis.",
      [("Nanas + Pepaya + Mangga", 12000), ("Campur", 12000)]),
     (5, "Usus crispy", "usus kabeuki gerri trusted enak banget.", _porsi(5000, 10000)),
+    (23, "Onde-onde", "Onde-onde manis berbalut wijen.", [("Per pcs", 1000)]),
+    (24, "Molen", "Molen renyah isi pisang.", [("Per pcs", 1000)]),
+    (25, "Gemblong Putih", "Gemblong putih, manis legit.", [("Per pcs", 1000)]),
+    (26, "Gemblong Hitam", "Gemblong hitam, manis legit.", [("Per pcs", 1000)]),
 ]
 
 # (id, nama, small, medium, large)
@@ -86,6 +90,15 @@ MENU = [
      "kategori": "minuman"}
     for i, n, s, m, l in _MINUMAN
 ]
+# Minuman tanpa topping boba/jelly (topping=False)
+_MINUMAN_LAIN = [
+    (134, "Es Teler", "Es teler segar, manis dan nikmat.", [("Standar", 10000)]),
+    (135, "Jus", "Jus buah segar, pilih rasanya.",
+     [("Semangka", 7000), ("Melon", 7000), ("Nanas", 7000), ("Jambu", 8000),
+      ("Stroberi", 10000), ("Alpukat", 10000), ("Mangga", 10000)]),
+]
+MENU += [{"id": i, "nama": n, "deskripsi": d, "opsi": _opsi(o), "kategori": "minuman", "topping": False}
+         for i, n, d, o in _MINUMAN_LAIN]
 MENU.sort(key=lambda m: m["nama"].lower())
 BY_ID = {m["id"]: m for m in MENU}
 
