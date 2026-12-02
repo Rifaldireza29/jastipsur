@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 import hmac
 from html import escape
 from urllib.parse import quote
@@ -281,6 +282,13 @@ def _kunci(i):
     return kunci_penjual(m) if m else None
 
 
+def dua_kolom(n):
+    """Bagi n item ke 2 kolom: kiri 1..k, kanan k+1..n. Di HP kolom menumpuk dan urutannya tetap 1..n."""
+    k = (n + 1) // 2
+    kiri, kanan = st.columns(2)
+    return [(kiri if i < k else kanan, i) for i in range(n)]
+
+
 @st.fragment
 def admin_rekap():
     """Fragment: klik di rekap hanya me-rerun bagian ini (lebih cepat)."""
@@ -337,81 +345,101 @@ def admin_rekap():
         for _, r in gg.iterrows():
             cat = "".join(f'<div class="rk-c">📝 {esc(c)}</div>' for c in r["catatan"].split("\n") if c)
             out.append(f'<div class="rk-r"><div class="rk-rh"><span class="rk-v">{esc(r["varian"] or "Pesanan")}</span>'
-                       f'<span class="rk-rq">×{r["qty"]}</span></div><div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
+                       f'<span class="rk-rq">×{r["qty"]} · {rp(r["total"])}</span></div>'
+                       f'<div class="rk-p">{esc(r["pemesan"])}</div>{cat}</div>')
         return "".join(out)
 
-    def _kotak(no, judul, total, isi):
+    def _kotak(no, judul, qty, harga, isi):
         return (f'<div class="rk"><div class="rk-h"><div class="rk-n"><span class="rk-no">{no}</span>{esc(judul)}</div>'
-                f'<div class="rk-q">×{total}</div></div>{isi}</div>')
+                f'<div class="rk-qq"><div class="rk-q">×{qty}</div><div class="rk-hp">{rp(harga)}</div></div></div>{isi}</div>')
 
-    agg = dict(qty=("qty", "sum"), pemesan=("pemesan", ", ".join),
+    agg = dict(qty=("qty", "sum"), total=("subtotal", "sum"), pemesan=("pemesan", ", ".join),
                catatan=("info", lambda x: "\n".join(v for v in x if v)))
     mk = it[it["jenis"] == "Makanan"]
-    if not mk.empty:  # 1 kotak per menu, varian (porsi / jenis) di dalamnya
+    if not mk.empty:  # 1 kotak per menu, varian di dalamnya; harga tanpa biaya jastip
         g = mk.groupby(["nama_menu", "varian"], as_index=False).agg(**agg)
-        st.markdown(f"**Makanan** · {int(g['qty'].sum())} porsi")
-        st.markdown("".join(_kotak(no, nm, int(gg["qty"].sum()), _varian_html(gg))
-                            for no, (nm, gg) in enumerate(g.groupby("nama_menu", sort=True), 1)),
-                    unsafe_allow_html=True)
+        st.markdown(f"**Makanan** · {int(g['qty'].sum())} porsi · {rp(g['total'].sum())}")
+        st.markdown('<div class="rk-grid">' + "".join(
+            _kotak(no, nm, int(gg["qty"].sum()), int(gg["total"].sum()), _varian_html(gg))
+            for no, (nm, gg) in enumerate(g.groupby("nama_menu", sort=True), 1)) + '</div>', unsafe_allow_html=True)
     mn = it[it["jenis"] == "Minuman"]
-    if not mn.empty:  # 1 kotak per jenis minuman (Maycha / Jus & Teller / Nescafe), isinya minuman per menu
+    if not mn.empty:  # 1 kotak per jenis minuman
         g = mn.groupby(["sub", "nama_menu", "varian"], as_index=False).agg(**agg)
-        st.markdown(f"**Minuman** · {int(g['qty'].sum())} porsi")
+        st.markdown(f"**Minuman** · {int(g['qty'].sum())} porsi · {rp(g['total'].sum())}")
         kartu = []
         for sub, label in list(SUB_MINUMAN.items()) + [("", "Lainnya")]:
             gs = g[g["sub"] == sub] if sub else g[~g["sub"].isin(list(SUB_MINUMAN))]
             if gs.empty:
                 continue
             isi = "".join(
-                f'<div class="rk-m"><div class="rk-mh"><span>{esc(nm)}</span><i>×{int(gg["qty"].sum())}</i></div>'
-                f'{_varian_html(gg)}</div>' for nm, gg in gs.groupby("nama_menu", sort=True))
-            kartu.append(_kotak(len(kartu) + 1, label, int(gs["qty"].sum()), isi))
-        st.markdown("".join(kartu), unsafe_allow_html=True)
+                f'<div class="rk-m"><div class="rk-mh"><span>{esc(nm)}</span>'
+                f'<i>×{int(gg["qty"].sum())} · {rp(gg["total"].sum())}</i></div>{_varian_html(gg)}</div>'
+                for nm, gg in gs.groupby("nama_menu", sort=True))
+            kartu.append(_kotak(len(kartu) + 1, label, int(gs["qty"].sum()), int(gs["total"].sum()), isi))
+        st.markdown('<div class="rk-grid">' + "".join(kartu) + '</div>', unsafe_allow_html=True)
 
     st.markdown("#### Kirim ke penjual (WhatsApp)")
     wa = db.get_penjual()
     it["kunci"] = it["menu_id"].map(_kunci)
     per_nomor, tanpa = {}, []
-    kolom = ["kunci", "nama_menu", "varian", "level", "catatan"]
-    for (kunci, nama_m, varian, level, cat), qty in it.dropna(subset=["kunci"]).groupby(kolom)["qty"].sum().items():
-        lbl = label_penjual(kunci)
+    for kunci, gk in it.dropna(subset=["kunci"]).groupby("kunci"):
         nomor = wa.get(kunci)
         if not nomor:
-            if lbl not in tanpa:
-                tanpa.append(lbl)
+            if label_penjual(kunci) not in tanpa:
+                tanpa.append(label_penjual(kunci))
             continue
-        extra = ", ".join(x for x in (level, cat) if x and x.strip() != "-")
-        baris = nama_m + (f" ({varian})" if varian else "") + f" x{qty}" + (f" - {extra}" if extra else "")
-        d = per_nomor.setdefault(nomor, {"label": [], "baris": [], "porsi": 0})
-        if lbl not in d["label"]:
-            d["label"].append(lbl)
-        d["baris"].append(baris)
-        d["porsi"] += int(qty)
-    try:
-        tgl_d = dt.date.fromisoformat(tgl)
-    except ValueError:
-        tgl_d = cfg["tanggal"]
+        lbl = label_penjual(kunci) if kunci.startswith("menu:") else label_penjual(kunci).lower()
+        d = per_nomor.setdefault(nomor, {"label": [], "df": []})
+        d["label"].append(lbl)
+        d["df"].append(gk)
+
+    def _nama_item(x):
+        v = x["varian"]
+        return x["nama_menu"] + (f" {v}" if v and v not in ("Standar", "Per pcs") else "")
+
+    pesan_wa = []
     for nomor, d in per_nomor.items():
-        teks = "\n".join(
-            [f"Halo kak, aku {NAMA_ADMIN} (Jastip). Mau pesan jajan untuk {tgl_indo(tgl_d)}:", ""]
-            + [f"{n}. {b}" for n, b in enumerate(d["baris"], 1)]
-            + ["", f"Total {d['porsi']} porsi. Makasih ya kak 🙏"])
-        st.link_button(f"💬 Kirim WA: {', '.join(d['label'])}", f"https://wa.me/{nomor}?text={quote(teks)}")
-        with st.expander("Lihat isi pesan"):
-            st.code(teks, language=None)
+        gg = pd.concat(d["df"])
+        baris, no = [], 0
+        for oid in o["order_id"]:  # urutan sama dengan daftar pemesan
+            mine_w = gg[gg["order_id"] == oid]
+            if mine_w.empty:
+                continue
+            no += 1
+            bagian = []
+            for x in mine_w.to_dict("records"):
+                extra = ", ".join(v for v in (x["level"], x["catatan"]) if v and v.strip() != "-")
+                bagian.append(f"{_nama_item(x)} {x['qty']}" + (f" ({extra})" if extra else ""))
+            baris.append(f"{no}. {nama_of[oid]}: " + ", ".join(bagian))
+        rekap = [f"{_nama_item({'nama_menu': n, 'varian': v})} {int(q)}"
+                 for (n, v), q in gg.groupby(["nama_menu", "varian"], sort=True)["qty"].sum().items()]
+        teks = f"Mau pesan {', '.join(d['label'])}:\n\n" + "\n".join(baris) + "\n\nTotal:\n" + "\n".join(rekap)
+        pesan_wa.append((nomor, d["label"], teks))
+
+    for col, i in dua_kolom(len(pesan_wa)):
+        nomor, label, teks = pesan_wa[i]
+        with col:
+            st.markdown(f"**{i + 1}. {', '.join(label)}**")
+            edit = st.text_area("Isi pesan (bisa diedit)", teks, height=240, label_visibility="collapsed",
+                                key=f"wa_{nomor}_{hashlib.md5(teks.encode()).hexdigest()[:8]}")
+            st.link_button("💬 Kirim lewat WhatsApp", f"https://wa.me/{nomor}?text={quote(edit)}")
+            with st.expander("Salin teks"):
+                st.code(edit, language=None)
     if tanpa:
         st.warning("Nomor WA belum diisi untuk: " + ", ".join(tanpa)
                    + ". Isi di Admin > Pengaturan > Nomor WhatsApp penjual.")
-    if not per_nomor and not tanpa:
+    if not pesan_wa and not tanpa:
         st.caption("Belum ada item yang bisa dikirim.")
 
     st.markdown("#### Per pemesan")
     semua = [None] + [m["id"] for m in MENU]
     # nomor urut dihitung ulang setiap tampil, jadi otomatis rapat lagi kalau ada yang dihapus
-    for no, (_, r) in enumerate(o.iterrows(), 1):
+    rows_o = list(o.iterrows())
+    for col, i in dua_kolom(len(rows_o)):
+        no, (_, r) = i + 1, rows_o[i]
         mine = it[it["order_id"] == r["order_id"]]
         lunas = bool(r["lunas"])
-        with st.expander(f"{no}. {'✅' if lunas else '⏳'} {r['nama_pemesan']} · {rp(r['tagihan'])}"):
+        with col, st.expander(f"{no}. {'✅' if lunas else '⏳'} {r['nama_pemesan']} · {rp(r['tagihan'])}"):
             for n_item, (_, x) in enumerate(mine.iterrows(), 1):
                 detail = " · ".join(v for v in (x['varian'], x['level'], x['catatan']) if v and v != '-')
                 st.markdown(f"{n_item}. **{esc(x['nama_menu'])}** × {x['qty']} · {rp(x['harga'])}<br>"

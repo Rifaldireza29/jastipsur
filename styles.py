@@ -191,6 +191,22 @@ input, textarea, [data-baseweb="select"] *{font-size:16px !important;}
   text-overflow:clip !important;white-space:nowrap !important;}
 [class*="st-key-kat_menu"] button p, [class*="st-key-sub_minum"] button p{font-size:clamp(.8rem,3.4vw,1rem) !important;}
 
+/* Rekap per menu: 2 kolom (1 kolom di HP sempit), tulisan tidak terpotong */
+.rk-grid{column-count:2;column-gap:12px;}
+.rk-grid .rk{break-inside:avoid;-webkit-column-break-inside:avoid;display:block;margin:0 0 12px;}
+@media (max-width:480px){.rk-grid{column-count:1;}}
+.rk, .rk *{overflow-wrap:anywhere;word-break:normal;}
+.rk-n{min-width:0;}
+.rk-qq{flex:none;text-align:right;}
+.rk-hp{font-weight:700;font-size:.8rem;color:var(--mute);margin-top:3px;white-space:nowrap;}
+.rk-rq{flex:none;text-align:right;}
+.rk-v{min-width:0;}
+.rk-mh i{white-space:nowrap;}
+/* judul expander & kotak pesan WA: tidak dipotong "..." */
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary p, [data-testid="stExpander"] summary span{
+  white-space:normal !important;overflow:visible !important;text-overflow:clip !important;overflow-wrap:anywhere;}
+textarea{line-height:1.45 !important;}
+
 /* isi kotak minuman per jenis */
 .rk-m{margin-top:10px;padding-top:8px;border-top:2px solid var(--ink);}
 .rk-mh{display:flex;justify-content:space-between;align-items:center;gap:8px;
