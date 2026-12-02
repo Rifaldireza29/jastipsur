@@ -99,7 +99,7 @@ _MINUMAN_LAIN = [
     (138, "Nestea Lemon Tea", "Nestea rasa lemon tea.", [("Standar", 5000)], "nescafe"),
     (139, "Nestle Lemonade", "Nestle lemonade segar.", [("Standar", 5000)], "nescafe"),
     (140, "Nescafe Latte", "Nescafe latte, pilih normal atau strong.",
-     [("Normal", 10000), ("Strong", 10000)], "nescafe"),
+     [("Normal", 10000), ("Strong", 12000)], "nescafe"),
     (141, "Nescafe Ice Roast", "Nescafe ice roast, pilih jumlah shot.",
      [("1 shot", 5000), ("2 shot", 7000), ("3 shot", 9000)], "nescafe"),
     (142, "Neslo (Nescafe x Milo)", "Perpaduan Nescafe dan Milo.", [("Standar", 13000)], "nescafe"),
